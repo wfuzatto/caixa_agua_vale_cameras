@@ -1,0 +1,5 @@
+const inspectTank=require('../web/assets/vision.js')
+const data=require('node:fs').readFileSync(0)
+const [w,h,regions]=JSON.parse(process.argv[2])
+if(data.length!==w*h*3)throw Error('Dimensão RGB inválida')
+process.stdout.write(JSON.stringify(inspectTank(data,w,h,regions)))
