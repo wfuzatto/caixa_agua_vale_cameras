@@ -74,5 +74,10 @@ dialog::backdrop{background:#041829aa}
 #login .brand{margin:0 0 30px}
 #login h3{font-size:20px;margin-bottom:24px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);color:white;background:#11384b;padding:15px;border-radius:12px;z-index:100}
+.cal-photo-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;max-height:420px;overflow:auto;margin-bottom:16px}
+.cal-photo-gallery article{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-wrap:wrap;gap:5px}
+.cal-photo-gallery img{width:100%;height:135px;object-fit:contain;background:#092539;border-radius:6px}
+.cal-photo-gallery small{width:100%;color:var(--ink)}
+.cal-photo-gallery .chosen{background:#087ad9;color:white}
 @media(max-width:1100px){.metrics,.fields{grid-template-columns:1fr 1fr}aside{width:185px;padding:25px 8px}main{margin-left:185px;padding:24px 16px}.panel{padding:15px}.gauge{gap:12px}}
 @media(max-width:900px){aside{position:static;width:100%;padding:14px 15px 7px}aside small{display:none}.brand{margin:0 0 12px}.account{position:absolute;top:12px;right:10px;padding:0;border:0}nav{display:grid;grid-template-columns:repeat(3,1fr)}nav button{width:auto;white-space:nowrap;padding:8px 4px;font-size:12px;text-align:center}nav svg{display:none}main{margin:0;padding:18px 12px}.split,#comparison{grid-template-columns:1fr}.metrics,.split,.fields,#gallery{gap:10px}.metrics .panel{padding:13px}#gallery{grid-template-columns:1fr 1fr}.fields{grid-template-columns:1fr}h2{font-size:25px}#tank{max-width:48vw}.btn{padding:9px 12px}.preview{height:250px}.metrics strong{font-size:22px}#clock{font-size:12px}}

@@ -5,6 +5,32 @@ function setupLevels(){
  const draft=(state.s.geometry||[]).map(g=>g.slice())
  const pictures=[]
  const selectedTank=tank
+ const gallery=$('calPhotoGallery')
+ gallery.replaceChildren()
+ function markGallery(){
+  for(const button of gallery.querySelectorAll('button')){
+   const active=$(button.dataset.side+'Pic').value===button.dataset.id
+   button.setAttribute('aria-pressed',String(active))
+   button.classList.toggle('chosen',active)
+  }
+ }
+ function addPhoto(p){
+  const card=document.createElement('article'),img=document.createElement('img')
+  img.src=photo(p.id);img.loading='lazy';img.alt='Foto '+p.id
+  card.append(img)
+  const label=document.createElement('small')
+  label.textContent='Foto '+p.id+' · '+date(p.ts);card.append(label)
+  for(const [side,title] of [['low','Usar como 0%'],['high','Usar como 100%']]){
+   const button=document.createElement('button')
+   button.type='button';button.className='btn btn-sm btn-outline-primary'
+   button.dataset.side=side;button.dataset.id=String(p.id);button.textContent=title
+   button.onclick=()=>{
+    const select=$(side+'Pic');select.value=p.id;select.dispatchEvent(new Event('change'));markGallery()
+   }
+   card.append(button)
+  }
+  gallery.append(card)
+ }
  function midpoint(){
   const a=Number(form.zero.value),b=Number(form.full.value)
   $('midLevel').textContent=a<b&&b<=Number(form.height.value)?'50% corresponde a '+fmt((a+b)/2,2)+' m':'Confira os limites da escala'
@@ -55,7 +81,7 @@ function setupLevels(){
    }
    pic.src=photo(select.value)
   }
-  select.onchange=()=>{draft[index]=null;pictures[index]=null;load()}
+  select.onchange=()=>{draft[index]=null;pictures[index]=null;load();markGallery()}
   function pos(e){
    const r=canvas.getBoundingClientRect()
    return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))]
@@ -78,6 +104,8 @@ function setupLevels(){
   while(tank===selectedTank){
    const {ids,photos}=await api('reanalysisList',{after})
    if(tank!==selectedTank||!ids.length)return
+   photos.forEach(addPhoto)
+   markGallery()
    for(const side of ['low','high']){
     const select=$(side+'Pic')
     for(const p of photos){

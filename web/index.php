@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
-<link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=coroa3"></script><script defer src="assets/app.js?v=deletephoto1"></script><script defer src="assets/calibrate.js?v=reanalysis1"></script><script defer src="assets/camera.js"></script><script defer src="assets/geometry.js?v=extremos2"></script>
+<link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=galeria1">
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=coroa3"></script><script defer src="assets/app.js?v=deletephoto1"></script><script defer src="assets/calibrate.js?v=reanalysis1"></script><script defer src="assets/camera.js"></script><script defer src="assets/geometry.js?v=galeria1"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -92,6 +92,8 @@
 <p id="midLevel" class="pill"></p>
 <details class="mb-4" open><summary>Escolher foto vazia e foto cheia</summary>
 <p class="mt-2">Selecione uma foto salva para 0% e outra para 100%. Confira a elipse sugerida em cada foto. Para corrigir, arraste um retângulo sobre a superfície da água. Aplique as fotos à curva e salve a calibração.</p>
+<p>Escolha pelas miniaturas abaixo ou pelos campos de seleção.</p>
+<div id="calPhotoGallery" class="cal-photo-gallery" aria-label="Fotos salvas para calibração"></div>
 <div class="split"><label>Referência de 0%<select id="lowPic"></select><canvas class="boundaryCanvas" id="lowImg" hidden></canvas></label>
 <label>Referência de 100%<select id="highPic"></select><canvas class="boundaryCanvas" id="highImg" hidden></canvas></label></div>
 <button type="button" id="applyPics" class="btn btn-outline-primary">Aplicar elipses à curva</button></details>
