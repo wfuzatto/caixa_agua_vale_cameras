@@ -1,0 +1,12 @@
+local.php
+*.local.json
+*.png
+*.jpg
+*.jpeg
+*.env
+queue/
+__pycache__/
+node_modules/
+*.log
+*.zip
+*.sql.gz
