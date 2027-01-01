@@ -142,8 +142,8 @@ $s=json_decode($t['settings'],true);$version=$t['version'];$now=time();
 if(in_array($action,['reanalysisList','reanalyze'],true)){
     if(!$post||!in_array($role,['admin','tecnico'],true))fail('Acesso restrito',403);
     if($action==='reanalysisList'){
-        $rows=sql('SELECT r.id FROM readings r JOIN photos p ON p.reading_id=r.id WHERE r.tank=? AND r.id>? ORDER BY r.id LIMIT 100',$id,(int)($in['after']??0))->fetchAll(PDO::FETCH_COLUMN);
-        out(['ids'=>$rows,'version'=>$version]);
+        $rows=sql('SELECT r.id,r.ts,r.source FROM readings r JOIN photos p ON p.reading_id=r.id WHERE r.tank=? AND r.id>? ORDER BY r.id LIMIT 100',$id,(int)($in['after']??0))->fetchAll();
+        out(['ids'=>array_column($rows,'id'),'photos'=>$rows,'version'=>$version]);
     }
     if(($in['version']??null)!=$version)fail('Calibração alterada. Reinicie a reanálise.',409);
     $rid=(int)($in['id']??0);
@@ -181,7 +181,7 @@ if($action==='config'&&in_array($role,['admin','tecnico'])){
     if(($in['version']??0)!=$version)fail('Configuração alterada, recarregue',409);
     $next=settings($in['settings']??null);
     foreach($next['geometryRefs'] as $rid){
-        if(!one("SELECT r.id FROM readings r JOIN photos p ON p.reading_id=r.id WHERE r.id=? AND r.tank=? AND r.source='referencia'",$rid,$id))
+        if(!one("SELECT r.id FROM readings r JOIN photos p ON p.reading_id=r.id WHERE r.id=? AND r.tank=?",$rid,$id))
             fail('Foto de calibração indisponível');
     }
     audit($id,'Calibração v'.$version,['antes'=>$s,'depois'=>$next]);
@@ -254,9 +254,11 @@ if($action==='save'&&$role!=='operador'){
     if($source!=='referencia'){
         evaluate($id,$s,recent($id,$version),$now);
         if(random_int(1,30)===1 || $source==='manual'){
+            $protected=array_map('intval',$s['geometryRefs']??[]);
+            $keep=$protected?' AND r.id NOT IN ('.implode(',',$protected).')':'';
             sql("DELETE f FROM photos f JOIN readings r ON f.reading_id=r.id LEFT JOIN alerts a ON a.evidence=r.id
               WHERE r.tank=? AND r.ts<? AND r.source<>'referencia' AND a.id IS NULL
-              AND (r.ts<? OR (r.source='camera' AND MOD(r.ts,900)>=?))",
+              AND (r.ts<? OR (r.source='camera' AND MOD(r.ts,900)>=?))".$keep,
               $id,$now-86400*min(2,$s['retention']),$now-86400*$s['retention'],$s['interval']);
         }
     }

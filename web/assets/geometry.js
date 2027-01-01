@@ -4,6 +4,7 @@ function setupLevels(){
  const form=$('config').elements
  const draft=(state.s.geometry||[]).map(g=>g.slice())
  const pictures=[]
+ const selectedTank=tank
  function midpoint(){
   const a=Number(form.zero.value),b=Number(form.full.value)
   $('midLevel').textContent=a<b&&b<=Number(form.height.value)?'50% corresponde a '+fmt((a+b)/2,2)+' m':'Confira os limites da escala'
@@ -20,7 +21,9 @@ function setupLevels(){
   const select=$(side+'Pic'),canvas=$(side+'Img'),ctx=canvas.getContext('2d')
   const previous=select.value
   select.replaceChildren(new Option('Escolher foto…',''),...state.refs.filter(r=>r.photo).map(r=>new Option(date(r.ts)+' · Foto '+r.id,r.id)))
-  if(previous)select.value=previous
+  const stored=state.s.geometryRefs?.[index]
+  if(stored)select.value=stored
+  else if(previous)select.value=previous
   let img=null,start=null,box=null
   function draw(){
    if(!img)return
@@ -36,8 +39,19 @@ function setupLevels(){
    img=null;box=null
    if(!select.value)return
    const pic=new Image()
-   pic.onload=()=>{
+   pic.onload=async()=>{
+    if(pic.src!==new URL(photo(select.value),location.href).href)return
     img=pic;pictures[index]=pic;canvas.width=pic.naturalWidth;canvas.height=pic.naturalHeight;draw()
+    if(!draft[index]){
+     const c=document.createElement('canvas');c.width=480;c.height=Math.round(480*pic.height/pic.width)
+     const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(pic,0,0,c.width,c.height)
+     const rgba=ctx.getImageData(0,0,c.width,c.height).data,rgb=new Uint8Array(c.width*c.height*3)
+     for(let a=0,b=0;a<rgba.length;a+=4){rgb[b++]=rgba[a];rgb[b++]=rgba[a+1];rgb[b++]=rgba[a+2]}
+     const v=await inspectTank(rgb,c.width,c.height)
+     if(img!==pic||draft[index]||start||box||!v.size)return
+     draft[index]=[v.cx,v.cy,v.size,(v.bottom-v.top)*c.height/c.width/2]
+     draw()
+    }
    }
    pic.src=photo(select.value)
   }
@@ -58,9 +72,31 @@ function setupLevels(){
   canvas.onpointercancel=()=>{start=null;box=null;draw()}
   load()
  }
+ // Inclui também capturas operacionais que ainda possuem foto armazenada.
+ ;(async()=>{
+  let after=0
+  while(tank===selectedTank){
+   const {ids,photos}=await api('reanalysisList',{after})
+   if(tank!==selectedTank||!ids.length)return
+   for(const side of ['low','high']){
+    const select=$(side+'Pic')
+    for(const p of photos){
+     if([...select.options].some(o=>Number(o.value)===Number(p.id)))continue
+     select.add(new Option(date(p.ts)+' · Foto '+p.id,p.id))
+    }
+    const stored=state.s.geometryRefs?.[side==='low'?0:1]
+    if(stored&&!select.value&&[...select.options].some(o=>Number(o.value)===Number(stored))){
+     select.value=stored;select.dispatchEvent(new Event('change'))
+     const index=side==='low'?0:1
+     draft[index]=(state.s.geometry?.[index]||[]).slice()
+    }
+   }
+   after=ids.at(-1)
+  }
+ })().catch(e=>notify(e.message))
  $('applyPics').onclick=async()=>{
   const low=Number(form.zero.value),high=Number(form.full.value)
-  if(!draft[0]||!draft[1]||!$('lowPic').value||!$('highPic').value)return notify('Selecione as fotos e marque as duas superfícies.')
+  if(!draft[0]||!draft[1]||!$('lowPic').value||!$('highPic').value||$('lowPic').value===$('highPic').value)return notify('Selecione duas fotos diferentes e confira as superfícies.')
   if(draft[1][2]<=draft[0][2]||!(low<high&&high<=Number(form.height.value)))return notify('Confira as elipses e as alturas dos extremos.')
   if(!pictures[0]||!pictures[1])return notify('Aguarde o carregamento das fotos.')
   const marked=[]

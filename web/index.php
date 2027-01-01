@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
 <link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=coroa3"></script><script defer src="assets/app.js"></script><script defer src="assets/calibrate.js?v=reanalysis1"></script><script defer src="assets/camera.js"></script><script defer src="assets/geometry.js"></script>
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=coroa3"></script><script defer src="assets/app.js"></script><script defer src="assets/calibrate.js?v=reanalysis1"></script><script defer src="assets/camera.js"></script><script defer src="assets/geometry.js?v=extremos2"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -90,8 +90,8 @@
 <div class="row"><label class="col-sm-6">0% · nível vazio (m)<input type="number" name="zero" min="0" step="any" required></label>
 <label class="col-sm-6">100% · nível cheio (m)<input type="number" name="full" min="0" step="any" required></label></div>
 <p id="midLevel" class="pill"></p>
-<details class="mb-4"><summary>Calibrar os extremos com duas fotos</summary>
-<p class="mt-2">Selecione as fotos dos extremos. Em cada foto, arraste de um canto ao outro do retângulo que envolve a superfície da água. Marque a borda em contato com a parede.</p>
+<details class="mb-4" open><summary>Escolher foto vazia e foto cheia</summary>
+<p class="mt-2">Selecione uma foto salva para 0% e outra para 100%. Confira a elipse sugerida em cada foto. Para corrigir, arraste um retângulo sobre a superfície da água. Aplique as fotos à curva e salve a calibração.</p>
 <div class="split"><label>Referência de 0%<select id="lowPic"></select><canvas class="boundaryCanvas" id="lowImg" hidden></canvas></label>
 <label>Referência de 100%<select id="highPic"></select><canvas class="boundaryCanvas" id="highImg" hidden></canvas></label></div>
 <button type="button" id="applyPics" class="btn btn-outline-primary">Aplicar elipses à curva</button></details>

@@ -107,6 +107,10 @@ post('reanalyze',dict(tank=geo_tank,id=before['id'],version=2,vision=v))
 after=next(r for r in s.get(endpoint+'state',params={'tank':geo_tank}).json()['refs'] if r['id']==before['id'])
 assert after['ts']==before['ts'] and after['photo']
 print('Reanálise de foto salva OK')
+oper=post('save',dict(tank=geo_tank,uid=uuid.uuid4().hex,vision=v,image=m.encode(pic)))['id']
+post('config',dict(tank=geo_tank,settings=dict(geo_cfg,geometryRefs=[int(oper),int(refs[1])]),version=2))
+assert s.get(endpoint+'state',params={'tank':geo_tank}).json()['s']['geometryRefs'][0]==int(oper)
+print('Calibração com foto operacional salva OK')
 operator=dict(login='qa'+tag,password=uuid.uuid4().hex)
 post('user',dict(**operator,role='operador'))
 post('logout',{})
