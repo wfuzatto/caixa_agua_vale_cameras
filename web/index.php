@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
 <link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=coroa3"></script><script defer src="assets/app.js"></script><script defer src="assets/calibrate.js?v=reanalysis1"></script><script defer src="assets/camera.js"></script><script defer src="assets/geometry.js?v=extremos2"></script>
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=coroa3"></script><script defer src="assets/app.js?v=deletephoto1"></script><script defer src="assets/calibrate.js?v=reanalysis1"></script><script defer src="assets/camera.js"></script><script defer src="assets/geometry.js?v=extremos2"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -128,6 +128,6 @@
 <form id="newTenant" class="panel" hidden><h5>Nova empresa</h5><label>Nome da empresa<input name="name" required maxlength="100"></label><button class="btn btn-primary">Cadastrar empresa</button><div id="tenantToken" hidden><p>Token do coletor. Guarde agora em local seguro.</p><input id="tokenValue" readonly><button type="button" id="hideToken" class="link">Ocultar</button></div></form></section>
 <footer>Vale Água · Medições ópticas estimadas <span id="version"></span></footer>
 </main></div>
-<dialog id="detail"><h5>Inspeção da captura <button class="link" onclick="this.closest('dialog').close()">Fechar ×</button></h5><div id="comparison"></div><p id="summary"></p><form id="review" hidden><div class="d-flex align-items-end flex-wrap gap-2"><label>Altura aferida (m)<input name="height" type="number" step="0.001" min="0" required></label><label>Motivo da revisão<input name="note" required maxlength="100"></label><button class="btn btn-primary mb-3">Registrar revisão</button></div></form></dialog>
+<dialog id="detail"><h5>Inspeção da captura <button class="link" onclick="this.closest('dialog').close()">Fechar ×</button></h5><div id="comparison"></div><p id="summary"></p><button id="deletePhoto" class="btn btn-outline-danger tech mb-3" hidden>Apagar foto</button><form id="review" hidden><div class="d-flex align-items-end flex-wrap gap-2"><label>Altura aferida (m)<input name="height" type="number" step="0.001" min="0" required></label><label>Motivo da revisão<input name="note" required maxlength="100"></label><button class="btn btn-primary mb-3">Registrar revisão</button></div></form></dialog>
 </body></html>
 

@@ -139,6 +139,19 @@ $db->beginTransaction();
 $t=one('SELECT * FROM tanks WHERE id=? FOR UPDATE',$id);
 if(!$t)fail('Caixa não encontrada',404);
 $s=json_decode($t['settings'],true);$version=$t['version'];$now=time();
+if($action==='deletePhoto'){
+    if(!$post||!in_array($role,['admin','tecnico'],true))fail('Acesso restrito',403);
+    $rid=(int)($in['id']??0);
+    if(!one('SELECT r.id FROM readings r JOIN photos p ON p.reading_id=r.id WHERE r.id=? AND r.tank=? FOR UPDATE',$rid,$id))
+        fail('Foto indisponível',404);
+    if(in_array($rid,array_map('intval',$s['geometryRefs']??[]),true))
+        fail('Foto usada na calibração. Substitua a referência antes de apagar.',409);
+    if(one('SELECT id FROM alerts WHERE tank=? AND evidence=? LIMIT 1',$id,$rid))
+        fail('Foto preservada como evidência de alerta.',409);
+    sql('DELETE FROM photos WHERE reading_id=?',$rid);
+    audit($id,'Foto apagada',['foto'=>$rid]);
+    out(['ok'=>true]);
+}
 if(in_array($action,['reanalysisList','reanalyze'],true)){
     if(!$post||!in_array($role,['admin','tecnico'],true))fail('Acesso restrito',403);
     if($action==='reanalysisList'){

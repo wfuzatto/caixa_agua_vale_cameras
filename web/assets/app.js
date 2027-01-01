@@ -96,11 +96,19 @@ function inspect(r){
  $('comparison').innerHTML=frame(r,false)+frame(r)
  $('summary').textContent=[date(r.ts),r.reason||fmt(r.pct,1)+'% · '+fmt(r.height,2)+' m · '+fmt(r.liters)+' L','Índice '+fmt(r.vision.size,5),flow(r.vision.flow),'v'+r.version].join('  ·  ')
  reviewId=r.id
+ $('deletePhoto').hidden=!r.photo||state.role==='operador'
  $('review').hidden=state.role==='operador'||r.version!==state.version
  $('review').reset()
  if(r.vision.quality){const q=r.vision.quality;$('summary').textContent+=' · '+q.mode+' · Geometria '+fmt(100*q.geometry,0)+'% · Textura '+fmt(100*q.texture,0)+'% · Contraste '+fmt(q.contrast,1)+' · Foco '+fmt(q.focus,1)}
  if(r.vision.reviewed)$('summary').textContent+=' · Revisada'
  $('detail').showModal()
+}
+$('deletePhoto').onclick=async()=>{
+ if(!confirm('Apagar esta foto? A medição e o histórico serão mantidos.'))return
+ try{
+  await api('deletePhoto',{id:reviewId})
+  $('detail').close();await refresh();notify('Foto apagada')
+ }catch(e){notify(e.message)}
 }
 function render(){
  if(state.empty){
@@ -147,7 +155,7 @@ function render(){
  if(['home','history'].includes(page))draw()
  if(page==='history')list()
  if(page==='photos'){
-  $('gallery').replaceChildren(...refs.map(r=>{
+  $('gallery').replaceChildren(...refs.filter(r=>r.photo).map(r=>{
     let b=document.createElement('button')
     b.innerHTML=`<img src="${photo(r.id)}" alt="Referência">${fmt(r.pct,1)}% · Índice ${fmt(r.vision.size,5)}`
     b.onclick=()=>inspect(r);return b

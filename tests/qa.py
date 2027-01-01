@@ -110,6 +110,12 @@ print('Reanálise de foto salva OK')
 oper=post('save',dict(tank=geo_tank,uid=uuid.uuid4().hex,vision=v,image=m.encode(pic)))['id']
 post('config',dict(tank=geo_tank,settings=dict(geo_cfg,geometryRefs=[int(oper),int(refs[1])]),version=2))
 assert s.get(endpoint+'state',params={'tank':geo_tank}).json()['s']['geometryRefs'][0]==int(oper)
+post('deletePhoto',dict(tank=geo_tank,id=oper),409)
+unused=post('save',dict(tank=geo_tank,uid=uuid.uuid4().hex,vision=v,image=m.encode(pic),reference=True))['id']
+post('deletePhoto',dict(tank=geo_tank,id=unused))
+assert s.get(endpoint+'photo',params={'id':unused}).status_code==404
+assert s.get(endpoint+'state',params={'tank':geo_tank}).status_code==200
+print('Exclusão de foto e proteção de calibração OK')
 print('Calibração com foto operacional salva OK')
 operator=dict(login='qa'+tag,password=uuid.uuid4().hex)
 post('user',dict(**operator,role='operador'))
