@@ -1,0 +1,4 @@
+Options -Indexes
+<FilesMatch "^(local|core)\.php$">
+  Require all denied
+</FilesMatch>
