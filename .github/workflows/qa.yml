@@ -1,0 +1,45 @@
+name: QA
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+          MARIADB_DATABASE: caixa_agua_qa
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependências e análise estática
+        run: |
+          python -m pip install -r collector/requirements.txt
+          php -m | grep pdo_mysql
+          find . -name '*.php' -exec php -l {} \; | tee /tmp/lint
+          ! grep -q 'Errors parsing' /tmp/lint
+          for f in web/assets/{app,vision,calibrate}.js collector/analyze.cjs; do node --check "$f"; done
+          php tests/math.php
+          python tests/vision.py
+      - name: Smoke e integração do coletor
+        run: |
+          python tests/fixture.py
+          export VALE_ADMIN=$(python -c "import json;print(json.load(open('qa.local.json'))['password'])")
+          php install.php
+          mkdir -p /tmp/vale/caixa_agua_qa
+          cp -r web/. /tmp/vale/caixa_agua_qa/
+          php -S 127.0.0.1:8890 -t /tmp/vale tests/router.php >/tmp/server.log 2>&1 &
+          sleep 1
+          python tests/qa.py http://127.0.0.1:8890/caixa_agua_qa/ qa.local.json .
