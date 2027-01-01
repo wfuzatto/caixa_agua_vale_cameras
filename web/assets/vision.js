@@ -178,8 +178,11 @@ async function inspectTank(rgb,w,h,regions=[],geometry=[]){
   const raw=blur.data
   const at=(x,y)=>raw[Math.max(0,Math.min(h-1,Math.round(y)))*w+Math.max(0,Math.min(w-1,Math.round(x)))]
 
-  const finish=(cx,cy,rx,ry,quality)=>({size:+(2*rx/w).toFixed(5),cx:cx/w,cy:cy/h,
-    top:Math.max(0,(cy-ry)/h),bottom:Math.min(1,(cy+ry)/h),quality,flow:null,jets:[null,null],regions,reason:null,algorithm:2})
+  const finish=(cx,cy,rx,ry,quality)=>{
+   const result={size:+(2*rx/w).toFixed(5),cx:cx/w,cy:cy/h,
+    top:Math.max(0,(cy-ry)/h),bottom:Math.min(1,(cy+ry)/h),quality,regions,reason:null,algorithm:2}
+   return Object.assign(result,inspectJet(gray,w,h,result,regions))
+  }
   const water=waterBoundary(gray,w,h)
   if(water){
    quality.water=+water.score.toFixed(3)
@@ -274,36 +277,113 @@ async function inspectTank(rgb,w,h,regions=[],geometry=[]){
   return invalid('Coroa da água sem confirmação de textura')
  }finally{for(const m of mats.reverse())m.delete()}
 }
-// Movimento temporal em regiões relativas à superfície, com compensação de brilho.
-function inspectMotion(frames,v,w,h,regions=[]){
- if(!v.size||frames.length<2)return {flow:null,jets:[null,null]}
- const gray=frames.map(rgb=>{
-  const a=new Float32Array(w*h)
-  let mean=0
-  for(let p=0;p<a.length;p++){a[p]=.299*rgb[3*p]+.587*rgb[3*p+1]+.114*rgb[3*p+2];mean+=a[p]}
-  mean/=a.length
-  for(let p=0;p<a.length;p++)a[p]-=mean
-  return a
- })
- // Alteração ampla da cena impede atribuir movimento à entrada de água.
- for(let i=1;i<gray.length;i++){
-  let change=0,count=0
-  for(let y=4;y<Math.max(5,h*.25);y+=4)for(let x=4;x<w-4;x+=4){
-   change+=Math.abs(gray[i][y*w+x]-gray[i-1][y*w+x]);count++
+// Contraste relativo ao próprio quadro. Uma tubulação clara deve vir da
+// periferia em direção à caixa. O brilho do tubo não conta como jato.
+function inspectJet(gray,w,h,v,regions=[]){
+ const cx=v.cx*w,cy=v.cy*h,d=v.size*w,ry=(v.bottom-v.top)*h/2
+ const jets=[null,null],unknown={flow:null,jets}
+ if(!d||ry<10)return unknown
+ const stride=w+1,sum=new Float64Array(stride*(h+1))
+ for(let y=0;y<h;y++){
+  let line=0
+  for(let x=0;x<w;x++){
+   const p=y*stride+x+1
+   sum[p+stride]=sum[p]+(line+=gray[y*w+x])
   }
-  if(change/count>12)return {flow:null,jets:[null,null]}
  }
- function motion(box){
-  const [l,t,r,b]=box,d=v.size*w,cx=v.cx*w,cy=v.cy*h
-  let diff=0,count=0
-  for(let y=Math.max(0,Math.round(cy+t*d));y<Math.min(h,cy+b*d);y++)
-   for(let x=Math.max(0,Math.round(cx+l*d));x<Math.min(w,cx+r*d);x++){
-    const p=y*w+x
-    for(let i=1;i<gray.length;i++){diff+=Math.abs(gray[i][p]-gray[i-1][p]);count++}
+ function mean(x,y,r){
+  x=Math.round(x);y=Math.round(y)
+  const l=Math.max(0,x-r),t=Math.max(0,y-r),a=Math.min(w,x+r+1),b=Math.min(h,y+r+1)
+  if(l>=a||t>=b)return 0
+  return (sum[b*stride+a]-sum[t*stride+a]-sum[b*stride+l]+sum[t*stride+l])/((a-l)*(b-t))
+ }
+ const smooth=new Uint8Array(w*h),hist=new Uint32Array(256)
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)hist[smooth[y*w+x]=Math.round(mean(x,y,4))]++
+ let peak=255,count=0
+ while(peak>0&&(count+=hist[peak])<w*h*.005)peak--
+ if(peak<45)return unknown
+ const queue=new Int32Array(w*h),pipes=[]
+ for(let i=0;i<smooth.length;i++){
+  if(smooth[i]<peak*.7)continue
+  let n=1,outer=0,tip=Infinity,x0=0,y0=0,ex=0,ey=0
+  queue[0]=i;smooth[i]=0
+  for(let j=0;j<n;j++){
+   const p=queue[j],x=p%w,y=Math.floor(p/w)
+   const dist=Math.hypot(x-cx,y-cy)
+   if(dist<tip){tip=dist;x0=x;y0=y}
+   if(x===0||y===0||x===w-1||y===h-1){outer++;ex+=x;ey+=y}
+   for(const q of [p-w,p+w,x?p-1:-1,x<w-1?p+1:-1]){
+    if(smooth[q]>=peak*.7){smooth[q]=0;queue[n++]=q}
    }
-  return count<32?null:diff/count>9?true:diff/count<3?false:null
+  }
+  if(n<.002*w*h||n>.12*w*h||outer<10||tip<.28*d||tip>1.65*d)continue
+  ex/=outer;ey/=outer
+  const span=Math.hypot(ex-x0,ey-y0)
+  if(span<w*.09||span*span<n*.95)continue
+  const ux=(x0-ex)/span,uy=(y0-ey)/span
+  if((ux*(cx-x0)+uy*(cy-y0))/tip<.65)continue
+  pipes.push({x0,y0,ux,uy,tip})
  }
- const jets=[0,1].map(i=>regions[i]?motion(regions[i]):null)
- return {jets,flow:jets.includes(true)?true:jets.length&&jets.every(x=>x===false)?false:motion([.245,-.06,.414,.118])}
+ const found=[]
+ for(const {x0,y0,ux,uy,tip} of pipes){
+  let best=null,near=0
+  // Procure um caminho contínuo da boca até o impacto, inclusive oblíquo.
+  for(let j=-12;j<=12;j++){
+   const a=Math.atan2(uy,ux)+j*.075,x=Math.cos(a),y=Math.sin(a)
+   if(x*(cx-x0)+y*(cy-y0)<.22*tip)continue
+   let total=0,bright=0,gap=0,run=0
+   for(let k=8;k<=Math.min(tip,d*.96);k+=3){
+    const px=x0+k*x,py=y0+k*y
+    if(px<6||py<6||px>=w-6||py>=h-6)break
+    const core=mean(px,py,3)
+    const side=(mean(px+16*y,py-16*x,4)+mean(px-16*y,py+16*x,4))/2
+    const contrast=(core-side)/peak
+    if(k>=14&&k<=32)near=Math.max(near,contrast)
+    const hit=contrast>.105&&core>peak*.235
+    if(hit){bright++;run=0}else gap=Math.max(gap,++run)
+    total++
+    if(k<23||Math.hypot((px-cx)*2/d,(py-cy)/ry)>1.02)continue
+    const impact=mean(px,py,7)/peak
+    const score=bright/total+impact-gap*.06
+    if(!best||score>best.score)best={score,k,px,py,impact,gap,ratio:bright/total}
+   }
+  }
+  if(!best)continue
+
+  const angle=Math.atan2(best.py-y0,best.px-x0)
+  const dx=Math.cos(angle),dy=Math.sin(angle)
+  const sideMean=(offset)=>mean(best.px+offset*dy,best.py-offset*dx,3)
+  const spread=(sideMean(-11)+sideMean(11))/2/peak
+  const center=mean(best.px,best.py,3)/peak
+  const shaft=mean(x0+dx*best.k*.5,y0+dy*best.k*.5,3)/peak
+  // O impacto deve se alargar e clarear. Uma faixa uniforme também
+  // pode ser um cabo, o prolongamento do tubo ou um reflexo.
+  const splash=spread>.26&&center>shaft+.05
+  const active=splash&&best.ratio>=.68&&best.gap<=4&&best.impact>.36?true:
+   near<.09&&best.ratio<.25?false:null
+  const {px,py}=best
+  const box=[(Math.min(x0,px)-9-cx)/d,(Math.min(y0,py)-9-cy)/d,
+   (Math.max(x0,px)+9-cx)/d,(Math.max(y0,py)+9-cy)/d]
+  found.push({active,box,score:best.score,x0,y0,px,py})
+ }
+ if(!found.length)return unknown
+ // Atribuir A/B somente quando a trajetória cruza a área configurada.
+ // Evita declarar fechada uma segunda entrada que saiu do enquadramento.
+ const combine=items=>items.some(p=>p.active===true)?true:
+  items.length&&items.every(p=>p.active===false)?false:null
+ for(const [i,[l,t,r,b]] of regions.entries()){
+  jets[i]=combine(found.filter(({x0,y0,px,py})=>{
+   for(let k=1;k<=20;k++){
+    const x=(x0+(px-x0)*k/20-cx)/d,y=(y0+(py-y0)*k/20-cy)/d
+    if(x>=l&&x<=r&&y>=t&&y<=b)return true
+   }
+   return false
+  }))
+ }
+ const main=found.sort((a,b)=>b.score-a.score)[0]
+ v.quality.jetBox=main.box.map(q=>+q.toFixed(4))
+ return {flow:combine(found),jets}
 }
-if(typeof module!=='undefined')module.exports={inspectTank,inspectMotion,visionReady,describeBoundary}
+
+
+if(typeof module!=='undefined')module.exports={inspectTank,inspectJet,visionReady,describeBoundary}

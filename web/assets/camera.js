@@ -81,7 +81,7 @@ cam.onsubmit=async e=>{
    $('camView').innerHTML=frame({photo:1,src:img.src,vision})
    $('camView').querySelector('.frame').style.height='100%'
    $('bridge').textContent='● Coletor online';$('bridge').className='text-success'
-   cameraMessage('Conexão confirmada às '+new Date().toLocaleTimeString('pt-BR')+'. Salve em até 3 minutos para iniciar a captura.')
+   cameraMessage('Conexão confirmada às '+new Date().toLocaleTimeString('pt-BR')+' · '+flow(vision.flow)+'. Salve em até 3 minutos para iniciar a captura.')
    previewImage=data.image;ticket=test.ticket
    $('camSave').disabled=false;$('camRef').hidden=false
    return
@@ -147,5 +147,6 @@ $('simFile').onchange=async()=>{
    if(run!==simulation||tank!==currentTank)return
    $('simResult').textContent=r.pct==null?(r.reason||'Fora da faixa calibrada'):fmt(r.pct,1)+'% · '+fmt(r.height,2)+' m · '+fmt(r.liters)+' L'
   }
+  $('simResult').textContent+=' · '+flow(v.flow)
  }catch(e){if(run===simulation)$('simResult').textContent=e.message}
 }

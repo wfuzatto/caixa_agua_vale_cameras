@@ -2,7 +2,7 @@
 import sys,json,subprocess
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from collector.monitor import analyze,cv2,np,analyze_sequence
+from collector.monitor import analyze,cv2,np,collect
 
 def run(frames,anchors):
     h,w=frames[0].shape[:2]
@@ -68,6 +68,30 @@ for x,y,rx,ry in [(224,375,71,64),(245,350,62,57),(210,328,85,80)]:
         else:
             assert r['size'] is None,r
 print('IR profundo e parede sem água OK')
+# A single still must separate a jet from an exposed pipe and isolated glare.
+scene=np.full((480,480),65,np.uint8)
+mask=((xx-221)/75)**2+((yy-380)/68)**2<=1
+scene[mask]=np.random.default_rng(39).integers(12,50,mask.sum(),dtype=np.uint8)
+cv2.line(scene,(479,180),(352,290),210,28)
+for kind in ['off','on','glare','cable','partial','pipe']:
+    image=scene.copy()
+    if kind in ('on','cable','partial','pipe'):
+        end=(307,335) if kind=='partial' else (275,365)
+        cv2.line(image,(345,300),end,120,{'cable':2,'pipe':16}.get(kind,10))
+    if kind in ('on','glare'):
+        cv2.circle(image,(275,365),11,162,-1)
+    calls=[]
+    def read(source):
+        calls.append(source)
+        return cv2.cvtColor(image,cv2.COLOR_GRAY2BGR)
+    r=collect(dict(source='fixture',tank=1),[[.38,-.55,.85,.02],[-.4,-.1,-.2,.1]],read)['vision']
+    assert calls==['fixture']
+    if kind in ('on','off'):
+        assert r['flow'] is (kind=='on') and r['jets']==[r['flow'],None],(kind,r)
+        assert len(r['quality']['jetBox'])==4
+    else:
+        assert r['flow'] is not True,(kind,r)
+print('Jato em uma captura, reflexo e obstruções OK')
 for value in [0,127,255]:
     r=analyze(np.full((500,480,3),value,dtype=np.uint8))
     assert r['size'] is None and 'Visibilidade insuficiente' in r['reason']
@@ -78,4 +102,14 @@ if len(sys.argv)>1:
     print('Fotos fornecidas',[(r.get('size'),r.get('reason')) for r in result['result']])
     assert abs(result['result'][0]['size']-.21667)<.035
     assert abs(result['result'][2]['size']-.87292)<.035
+if len(sys.argv)>2:
+    # Optional, private reference pair. Files stay outside the repository.
+    for name,expected in [('off',False),('on',True)]:
+        image=cv2.imread(str(Path(sys.argv[2])/(name+'.png')))
+        for frame in [image,cv2.flip(image,1),cv2.convertScaleAbs(image,alpha=.65),
+                      cv2.convertScaleAbs(image,alpha=1.2),
+                      cv2.imdecode(cv2.imencode('.jpg',cv2.resize(image,(960,960)),[1,82])[1],1)]:
+            r=analyze(frame)
+            assert r['flow'] is expected,(name,r)
+        print(name,'OK')
 print('Vision OK')

@@ -75,7 +75,7 @@ function paintJets(img){
  if(!svg||!img.naturalWidth)return
  const v=JSON.parse(decodeURIComponent(parent.dataset.vision))
  const configured=!!v.regions?.length
- const boxes=configured?v.regions:[[.245,-.06,.414,.118]]
+ const boxes=configured?v.regions:v.quality?.jetBox?[v.quality.jetBox]:[]
  const ratio=img.naturalWidth/img.naturalHeight
  const ns='http://www.w3.org/2000/svg'
  svg.replaceChildren()
@@ -148,10 +148,13 @@ function render(){
  const level=r?.pct??0
  $('water').style.height=level+'%';$('water').hidden=!level
  $('gaugeText').textContent=r?.pct==null?'—':fmt(r.pct)+'%'
- $('inlets').innerHTML=['Fluxo geral','Entrada A','Entrada B'].map((k,i)=>'<div>'+k+'<b>'+flow(!v?null:i?v.jets[i-1]:v.flow)+'</b></div>').join('')
+ $('inlets').innerHTML=['Fluxo geral','Entrada A','Entrada B'].map((k,i)=>{
+  const label=i&& !v?.regions?.[i-1]?'Não configurada':flow(!v?null:i?v.jets[i-1]:v.flow)
+  return '<div>'+k+'<b>'+label+'</b></div>'
+ }).join('')
  if(v&&v.flow===null){
   const hint=document.createElement('small')
-  hint.textContent=r.source==='camera'?'Fluxo sem confirmação temporal nesta captura. Confira as áreas A/B e a sequência da câmera.':'Foto isolada. O movimento do jato exige uma sequência de capturas.'
+  hint.textContent='Sem evidência visual suficiente. Confira a saída do cano e a superfície da água.'
   $('inlets').append(hint)
  }
  $('preview').innerHTML=frame(r,mark);$('preview').onclick=()=>inspect(r)

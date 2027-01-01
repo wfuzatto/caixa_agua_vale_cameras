@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
 <link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=galeria1">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=coroa4"></script><script defer src="assets/app.js?v=nav2"></script><script defer src="assets/calibrate.js?v=reanalysis1"></script><script defer src="assets/camera.js?v=sim1"></script><script defer src="assets/geometry.js?v=buttons2"></script>
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=jet1"></script><script defer src="assets/app.js?v=jet1"></script><script defer src="assets/calibrate.js?v=jet1"></script><script defer src="assets/camera.js?v=jet1"></script><script defer src="assets/geometry.js?v=buttons2"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -111,7 +111,7 @@
 <label>Limites de alerta das entradas A e B (%)<textarea name="limits" required></textarea><small>Uma linha por entrada. Em 25 98, o sistema verifica abertura até 25% e fechamento a partir de 98%. Ajuste conforme as boias reais.</small></label></div>
 <p>Nos campos de texto, use dois números separados por espaço em cada linha. Para decimais, use ponto.</p></details>
 <h5>Áreas de detecção das entradas</h5>
-<p>Selecione uma referência e desenhe um retângulo sobre cada jato próximo da saída. Os retângulos acompanham o diâmetro aparente. Sem marcação, o sistema analisa a região geral de impacto em amarelo. Delimite cada jato próximo ao cano e valide também com as saídas fechadas.</p>
+<p>O sistema procura o jato entre a ponta do cano e a superfície em uma única foto. Para identificar as entradas A e B, marque um trecho do caminho de cada jato. Confira o enquadramento com as saídas abertas e fechadas.</p>
 <div class="d-flex flex-wrap gap-2 mb-3"><select id="pick" aria-label="Referência"></select><select id="which" aria-label="Entrada"><option value="0">Entrada A</option><option value="1">Entrada B</option></select>
 <button type="button" class="link" id="clearRegions">Limpar áreas</button></div>
 <canvas id="zones"></canvas><p id="zoneStatus"></p>

@@ -17,13 +17,6 @@ def analyze(pic, regions=None, geometry=None):
     cmd=['node',str(ROOT/'analyze.cjs'),json.dumps([480,h,regions or [],1,geometry or []])]
     return json.loads(subprocess.check_output(cmd,input=data,timeout=15))
 
-def analyze_sequence(frames,regions,geometry):
-    h,w=frames[0].shape[:2]
-    height=round(480*h/w)
-    data=b''.join(cv2.cvtColor(cv2.resize(pic,(480,height),interpolation=cv2.INTER_AREA),cv2.COLOR_BGR2RGB).tobytes() for pic in frames)
-    cmd=['node',str(ROOT/'analyze.cjs'),json.dumps([480,height,regions,len(frames),geometry])]
-    return json.loads(subprocess.check_output(cmd,input=data,timeout=30))
-
 def encode(pic):
     h,w=pic.shape[:2]
     if w>960:
@@ -43,14 +36,9 @@ def capture(source):
 
 def collect(cfg,regions,reader=capture):
     start=int(time.time())
-    frames=[]
-    for i in range(3):
-        if i: time.sleep(1)
-        pic=reader(cfg['source'])
-        if pic is None: raise ValueError('Imagem ausente')
-        frames.append(pic)
-    pic=frames[1]
-    v=analyze_sequence(frames,regions,cfg.get('geometry',[]))
+    pic=reader(cfg['source'])
+    if pic is None: raise ValueError('Imagem ausente')
+    v=analyze(pic,regions,cfg.get('geometry',[]))
     return dict(uid=uuid.uuid4().hex,tank=cfg['tank'],ts=start,vision=v,image=encode(pic))
 
 def run(cfg,once=False,reader=capture):
