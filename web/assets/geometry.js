@@ -62,6 +62,8 @@ function setupLevels(){
   }
   function load(){
    canvas.hidden=!select.value
+   const status=$(side+'Status')
+   status.textContent=select.value?'Analisando a superfície…':''
    img=null;box=null
    if(!select.value)return
    const pic=new Image()
@@ -74,10 +76,15 @@ function setupLevels(){
      const rgba=ctx.getImageData(0,0,c.width,c.height).data,rgb=new Uint8Array(c.width*c.height*3)
      for(let a=0,b=0;a<rgba.length;a+=4){rgb[b++]=rgba[a];rgb[b++]=rgba[a+1];rgb[b++]=rgba[a+2]}
      const v=await inspectTank(rgb,c.width,c.height)
-     if(img!==pic||draft[index]||start||box||!v.size)return
+     if(img!==pic||draft[index]||start||box)return
+     if(!v.size){
+      status.textContent='Contorno automático inconclusivo. Arraste um retângulo envolvendo a água para marcar a referência.'
+      return
+     }
      draft[index]=[v.cx,v.cy,v.size,(v.bottom-v.top)*c.height/c.width/2]
+     status.textContent='Contorno sugerido. Confira e ajuste se necessário.'
      draw()
-    }
+    }else status.textContent='Contorno salvo. Confira a marcação.'
    }
    pic.src=photo(select.value)
   }
@@ -94,7 +101,7 @@ function setupLevels(){
    box=[(end[0]+start[0])/2,(end[1]+start[1])/2,w,h*canvas.height/canvas.width/2].map(v=>+v.toFixed(6))
    draw()
   }
-  canvas.onpointerup=()=>{if(start&&box)draft[index]=box.slice();start=null;box=null;draw()}
+  canvas.onpointerup=()=>{if(start&&box){draft[index]=box.slice();$(side+'Status').textContent='Contorno marcado manualmente.'}start=null;box=null;draw()}
   canvas.onpointercancel=()=>{start=null;box=null;draw()}
   load()
  }
