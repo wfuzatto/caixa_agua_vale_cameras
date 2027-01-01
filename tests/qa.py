@@ -1,0 +1,95 @@
+"""Run against an isolated test installation. Creates a unique tank and operator."""
+import json,sys,time,uuid,requests,tempfile
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from collector import monitor as m
+url,creds,photos=sys.argv[1:]
+assert '_qa/' in url
+endpoint=url+'api.php?action='
+user=json.loads(Path(creds).read_text())
+token={'X-Collector':user.pop('token')}
+s=requests.Session()
+s.headers['X-Monitor']='1'
+
+def post(k,body,code=200):
+    r=s.post(endpoint+k,json=body)
+    assert r.status_code==code,(r.status_code,r.text[:120])
+    return r.json()
+
+def state():
+    r=s.get(endpoint+'state',params={'tank':tank})
+    assert r.status_code==200
+    return r.json()
+
+assert requests.get(endpoint+'state').status_code==401
+assert requests.get(url+'local.php').status_code==403
+assert requests.get(endpoint+'photo&id=1').status_code==401
+assert requests.post(endpoint+'save',headers={'X-Collector':'invalid'},json={}).status_code==403
+post('login',user)
+tag=uuid.uuid4().hex[:12]
+tank=post('create',{'name':'QA '+tag})['id']
+cfg=state()['s']
+post('config',dict(tank=tank,settings=dict(cfg,points=[[.4,20],[.3,30]]),version=1),422)
+post('config',dict(tank=tank,settings=cfg,version=1))
+post('config',dict(tank=tank,settings=cfg,version=1),409)
+print('Auth/config OK')
+pic=m.cv2.imread(str(Path(photos)/'middle.png'))
+v=m.analyze(pic)
+now=int(time.time())-12
+def send(i,size,freeze=False,jets=None):
+    frame=pic.copy()
+    if not freeze:frame[:100,:100]=i*7%256
+    body=dict(tank=tank,vision=dict(v,size=size,jets=jets or [True,None]),ts=now+round(i*60),
+              image=m.encode(frame),uid=uuid.uuid4().hex)
+    def save():
+        r=requests.post(endpoint+'save',headers=token,json=body)
+        assert r.status_code==200,r.text[:150]
+        return r.json()
+    row=save()
+    assert save()['duplicate']
+    return row
+for i in range(-15,1):send(i,.32-i*.015)
+st=state()
+assert st['trend']['label']=='Caindo' and st['trend']['rate']<0,st['trend']
+assert any(a['kind']=='Reposição insuficiente' and not a['ended'] for a in st['alerts'])
+post('ack',dict(tank=tank,id=st['alerts'][0]['id']))
+assert state()['alerts'][0]['ack']=='admin'
+assert len(st['history'])==16
+assert s.get(endpoint+'csv&tank='+str(tank)).text.count('\n')==17
+assert s.get(endpoint+'photo&id='+str(st['last']['id'])).content.startswith(b'\xff\xd8')
+assert send(-100,.5)['pct'] and state()['last']['id']==st['last']['id']
+print('Trend/alerts/CSV/photo/replay OK')
+for i in range(3,7):send(-i,.21667)
+assert send(.05,.21667,True)['pct']==0
+send(.10,.21667,True)
+assert send(.15,.21667,True)['reason']=='Imagem congelada'
+assert state()['last']['pct'] is None and state()['valid']['pct']==0
+print('Frozen frame OK')
+with tempfile.TemporaryDirectory() as temp:
+    src=Path(temp)/'camera.avi'
+    out=m.cv2.VideoWriter(str(src),m.cv2.VideoWriter_fourcc(*'MJPG'),4,(480,524))
+    for i in range(5):out.write(m.cv2.resize(pic,(480,524)))
+    out.release()
+    config=dict(url=url,tank=tank,source=str(src),token='x'*64)
+    assert m.run(config,True)==1
+    config['token']=token['X-Collector']
+    assert m.run(config,True)==0
+    assert not list((m.ROOT/'queue'/str(tank)).glob('*.json'))
+    assert state()['last']['pct'] is not None
+print('Camera, queue and retry OK')
+rid=state()['last']['id']
+post('review',dict(tank=tank,id=rid,height=12,note='Aferição QA'))
+assert state()['last']['liters']==60000
+assert json.loads(state()['last']['vision'])['reviewed']
+day=s.get(endpoint+'state',params=dict(tank=tank,since=now-110,until=now-50)).json()
+assert len(day['history'])==1
+assert requests.get(endpoint+'tick',headers=token).json()['ok']
+print('Review and date filter OK')
+operator=dict(login='qa'+tag,password=uuid.uuid4().hex)
+post('user',dict(**operator,role='operador'))
+post('logout',{})
+post('login',operator)
+post('create',{'name':'denied'},403)
+post('config',dict(tank=tank,settings=cfg,version=2),403)
+post('save',dict(tank=tank),403)
+print('Roles OK')
