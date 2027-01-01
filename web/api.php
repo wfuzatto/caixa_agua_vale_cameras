@@ -139,6 +139,14 @@ $db->beginTransaction();
 $t=one('SELECT * FROM tanks WHERE id=? FOR UPDATE',$id);
 if(!$t)fail('Caixa não encontrada',404);
 $s=json_decode($t['settings'],true);$version=$t['version'];$now=time();
+if($action==='simulate'){
+    if(!$post||!in_array($role,['admin','tecnico'],true))fail('Acesso restrito',403);
+    $v=$in['vision']??null;
+    if(!is_array($v)||!is_numeric($v['size']??null)||$v['size']<=0||$v['size']>1)fail('Índice inválido');
+    if(empty($s['geometry']))out(['pct'=>null,'reason'=>'Calibre as fotos de 0% e 100%.']);
+    [$height,$liters,$pct,$reason]=measure((float)$v['size'],$s);
+    out(compact('height','liters','pct','reason'));
+}
 if($action==='deletePhoto'){
     if(!$post||!in_array($role,['admin','tecnico'],true))fail('Acesso restrito',403);
     $rid=(int)($in['id']??0);

@@ -3,6 +3,7 @@ const cam=$('camForm'), controls=cam.elements
 let sequence=0, ticket=null, cameraState=null, previewImage=null
 
 function resetCamera(){
+ clearSimulation()
  sequence++;ticket=null;previewImage=null
  $('camSave').disabled=true;$('camRef').hidden=true
  $('camTest').disabled=false
@@ -114,4 +115,37 @@ $('camRef').onclick=async()=>{
  await api('save',{...pending,reference:true})
  clearPhoto();await refresh();$('camRef').hidden=true
  notify('Referência salva. Disponível em Calibração.')
+}
+let simulation=0
+function clearSimulation(){
+ simulation++
+ $('simFile').value='';$('simView').replaceChildren();$('simView').hidden=true
+ $('simResult').textContent='';$('simClear').hidden=true
+}
+$('simClear').onclick=clearSimulation
+$('simFile').onchange=async()=>{
+ const file=$('simFile').files[0],run=++simulation,currentTank=tank
+ if(!file)return
+ $('simResult').textContent='Analisando foto…'
+ try{
+  if(file.size>18000000)throw Error('Arquivo acima de 18 MB.')
+  const img=await createImageBitmap(file)
+  const ratio=img.height/img.width
+  if(ratio<.4||ratio>3){img.close();throw Error('Proporção inválida.')}
+  const c=document.createElement('canvas');c.width=480;c.height=Math.round(480*ratio)
+  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,c.width,c.height);img.close()
+  const rgba=ctx.getImageData(0,0,c.width,c.height).data,rgb=new Uint8Array(c.width*c.height*3)
+  for(let a=0,b=0;a<rgba.length;a+=4){rgb[b++]=rgba[a];rgb[b++]=rgba[a+1];rgb[b++]=rgba[a+2]}
+  const v=await inspectTank(rgb,c.width,c.height,state.s.regions,state.s.geometry||[])
+  if(run!==simulation||tank!==currentTank)return
+  $('simView').innerHTML=frame({photo:1,src:c.toDataURL('image/jpeg',.9),vision:v})
+  $('simView').hidden=false;$('simClear').hidden=false
+  if(!v.size)$('simResult').textContent=v.reason||'Borda inconclusiva.'
+  else if(!state.s.geometry?.length)$('simResult').textContent='Contorno detectado. Calibre 0% e 100% para calcular o nível.'
+  else{
+   const r=await api('simulate',{vision:v})
+   if(run!==simulation||tank!==currentTank)return
+   $('simResult').textContent=r.pct==null?(r.reason||'Fora da faixa calibrada'):fmt(r.pct,1)+'% · '+fmt(r.height,2)+' m · '+fmt(r.liters)+' L'
+  }
+ }catch(e){if(run===simulation)$('simResult').textContent=e.message}
 }

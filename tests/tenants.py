@@ -54,6 +54,7 @@ for s, tenant, tank, other in ((sa,a,ta,tb),(sb,b,tb,ta)):
     get(s,'state',404,tank=other)
     get(s,'csv',404,tank=other)
     post(s,'camInfo',dict(tank=other),404)
+    post(s,'simulate',dict(tank=other,vision=dict(size=.5)),404)
     info=post(s,'camInfo',dict(tank=tank))
     assert info['rev']==0 and not info['enabled'] and 'password' not in info['camera']
     post(s,'camToggle',dict(tank=tank,rev=0),422)

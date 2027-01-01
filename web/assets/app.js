@@ -44,7 +44,7 @@ async function refresh(init=false){
   context=ctx;tenant=Number(ctx.tenant)
   if(!ctx.tanks.some(t=>Number(t.id)===Number(tank)))tank=Number(ctx.tanks[0]?.id||0)
   $('tenant').replaceChildren(...ctx.tenants.map(t=>new Option(t.name,t.id,false,Number(t.id)===tenant)))
-  $('tenant').disabled=!ctx.platform
+  $('platformPanel').hidden=!ctx.platform
   $('newTenant').hidden=!ctx.platform
   $('createTenant').textContent='Empresa · '+ctx.tenants.find(t=>Number(t.id)===tenant)?.name
   document.querySelectorAll('nav button').forEach(b=>b.disabled=!tank&&b.dataset.page!=='manage')
@@ -115,7 +115,6 @@ function render(){
   $('account').textContent=state.login;$('crumb').textContent=state.name
   $('tank').replaceChildren(new Option('Sem caixas',''))
   $('notice').textContent='Esta empresa ainda não possui caixas.';$('notice').hidden=false
-  $('upload').hidden=true
   document.querySelectorAll('.admin').forEach(e=>e.hidden=state.role!=='admin')
   return
  }
@@ -236,9 +235,9 @@ function list(){
 $('prev').onclick=()=>{offset-=25;list()};$('next').onclick=()=>{offset+=25;list()}
 $('hours').onchange=()=>{offset=0;custom='';$('range').hidden=$('hours').value!=='custom';if($('range').hidden)refresh()};$('unit').onchange=draw
 $('tank').onchange=()=>{resetCamera();tank=Number($('tank').value);clearPhoto();refresh(true)}
-$('tenant').onchange=()=>{resetCamera();$('tokenValue').value='';$('tenantToken').hidden=true;tenant=Number($('tenant').value);tank=0;clearPhoto();refresh(true)}
+$('tenant').onchange=async()=>{resetCamera();$('tokenValue').value='';$('tenantToken').hidden=true;tenant=Number($('tenant').value);tank=0;clearPhoto();await refresh(true);go('manage')}
 $('overlay').onclick=()=>{mark=!mark;$('overlay').textContent=mark?'Ver original':'Ver análise';render()}
-$('upload').onclick=()=>{go('photos');$('file').click()}
+$('upload').onclick=()=>$('file').click()
 $('logout').onclick=async()=>{await api('logout',{});location.reload()}
 for(const k of ['login','user'])$(k).onsubmit=async e=>{
  e.preventDefault()

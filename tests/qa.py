@@ -102,6 +102,8 @@ assert all(detected[k] is None for k in ('pct','height','liters'))
 geo_cfg=uncalibrated['s']
 geo_cfg.update(geometry=[[.5,.74,.22,.11,[.05,.1,.04,.5]],[.5,.50,.84,.42,[.1,.15,.05,.7]]],geometryRefs=[int(r) for r in refs])
 post('config',dict(tank=geo_tank,settings=geo_cfg,version=1))
+sim=post('simulate',dict(tank=geo_tank,vision=dict(size=.22)))
+assert sim['pct']==0 and sim['liters']==0
 post('config',dict(tank=geo_tank,settings=dict(geo_cfg,geometryRefs=[refs[0],99999999]),version=2),422)
 print('Geometria e referências OK')
 before=s.get(endpoint+'state',params={'tank':geo_tank}).json()['refs'][0]

@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
 <link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=galeria1">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=coroa4"></script><script defer src="assets/app.js?v=flowhint1"></script><script defer src="assets/calibrate.js?v=reanalysis1"></script><script defer src="assets/camera.js"></script><script defer src="assets/geometry.js?v=buttons2"></script>
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=coroa4"></script><script defer src="assets/app.js?v=nav2"></script><script defer src="assets/calibrate.js?v=reanalysis1"></script><script defer src="assets/camera.js?v=sim1"></script><script defer src="assets/geometry.js?v=buttons2"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -25,7 +25,7 @@
 </aside>
 <main>
 <header><div><small>RESERVATÓRIOS / <span id="crumb"></span></small><h2 id="title"></h2></div>
-<div class="d-flex gap-2 flex-wrap"><select id="tenant" aria-label="Empresa"></select><select id="tank" aria-label="Caixa"></select><button id="upload" class="btn btn-primary tech">＋ Analisar foto</button></div></header>
+<div class="d-flex gap-2 flex-wrap"><select id="tank" aria-label="Caixa"></select></div></header>
 <div id="notice" hidden></div>
 <section id="home">
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><div id="status"></div><span id="clock"></span></div>
@@ -48,7 +48,7 @@
 <section id="photos">
 <article class="panel tech"><h5>Reconhecimento de imagem</h5>
 <p>Use uma foto frontal do interior, com a câmera fixa acima da água. Referências ficam fora do histórico operacional.</p>
-<input id="file" type="file" accept="image/png,image/jpeg,image/webp">
+<button id="upload" type="button" class="btn btn-primary tech">＋ Analisar foto</button><input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
 <div id="analysis" hidden><div id="candidate" class="preview mt-3"></div><p id="result"></p>
 <label class="d-flex gap-2"><input type="checkbox" id="ref" checked> Guardar como referência de calibração</label>
 <button class="btn btn-primary" id="save">Salvar análise</button></div></article>
@@ -82,7 +82,13 @@
 <button id="camSave" disabled class="btn btn-primary">Salvar e ativar câmera</button>
 <div><button id="camRef" hidden class="link mt-3">Guardar foto como referência</button></div>
 </article>
-</div></section>
+</div>
+<article class="panel mt-3"><h5>Simular captura por foto</h5>
+<p>Envie uma imagem para estimar o nível com a calibração desta caixa. A simulação fica nesta tela e não altera a câmera ou o histórico.</p>
+<label class="btn btn-outline-primary" for="simFile">Escolher foto para simulação</label>
+<input id="simFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<div id="simView" class="preview mt-3" hidden></div><p id="simResult" role="status"></p>
+<button id="simClear" type="button" class="link" hidden>Limpar simulação</button></article></section>
 <section id="settings" class="panel"><form id="config">
 <h5>Geometria e limites</h5><div class="fields" id="inputs"></div>
 <button type="button" id="calcCapacity" class="link mb-3">Calcular capacidade pelo diâmetro e altura</button><h5>Escala de nível</h5>
@@ -112,7 +118,9 @@
 <p>Salvar cria uma nova versão. O histórico anterior é preservado e a tendência recomeça.</p>
 <button class="btn btn-primary">Salvar calibração</button></form></section>
 <section id="manage" class="split">
-<form id="create" class="panel"><h5>Nova caixa e câmera</h5>
+<article id="platformPanel" class="panel" hidden><h5>Empresas da plataforma</h5>
+<label>Empresa em administração<select id="tenant" aria-label="Empresa"></select></label></article>
+<details class="panel"><summary>Cadastrar caixa e câmera</summary><form id="create"><h5>Nova caixa e câmera</h5>
 <p id="createTenant"></p>
 <label>Nome da caixa<input name="name" required maxlength="80"></label>
 <div class="row gx-3"><label class="col-sm-6">Altura (m)<input name="height" type="number" min="0.01" step="any" required></label>
@@ -128,8 +136,8 @@
 <label class="col-sm-6">Senha<input name="camPassword" type="password" autocomplete="new-password"></label>
 </div>
 <p>Após cadastrar, teste a conexão em Câmeras para ativar a captura. Calibre a superfície antes de medir.</p>
-<button class="btn btn-primary">Cadastrar caixa e câmera</button></form>
-<form id="user" class="panel"><h5>Novo usuário</h5><label>Login<input name="login" required></label><label>Senha<input name="password" type="password" required minlength="12"></label><label>Perfil<select name="role"><option value="operador">Operador</option><option value="tecnico">Técnico</option><option value="admin">Administrador</option></select></label><button class="btn btn-primary">Criar usuário</button></form>
+<button class="btn btn-primary">Cadastrar caixa e câmera</button></form></details>
+<details class="panel"><summary>Cadastrar usuário</summary><form id="user"><h5>Novo usuário</h5><label>Login<input name="login" required></label><label>Senha<input name="password" type="password" required minlength="12"></label><label>Perfil<select name="role"><option value="operador">Operador</option><option value="tecnico">Técnico</option><option value="admin">Administrador</option></select></label><button class="btn btn-primary">Criar usuário</button></form></details>
 <form id="newTenant" class="panel" hidden><h5>Nova empresa</h5><label>Nome da empresa<input name="name" required maxlength="100"></label><button class="btn btn-primary">Cadastrar empresa</button><div id="tenantToken" hidden><p>Token do coletor. Guarde agora em local seguro.</p><input id="tokenValue" readonly><button type="button" id="hideToken" class="link">Ocultar</button></div></form></section>
 <footer>Vale Água · Medições ópticas estimadas <span id="version"></span></footer>
 </main></div>
