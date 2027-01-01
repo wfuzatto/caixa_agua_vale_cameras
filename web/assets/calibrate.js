@@ -41,11 +41,14 @@ $('save').onclick=async()=>{
   notify(saved.reason||'Salvo · '+fmt(saved.pct,1)+'%')
  }finally{$('save').disabled=false}
 }
-const fields={height:'Altura útil (m)',capacity:'Capacidade (L)',diameter:'Diâmetro interno (m) · 0 se desconhecido',critical:'Crítico (%)',low:'Baixo (%)',high:'Alto (%)',interval:'Intervalo (10 a 300 s)',tolerance:'Margem estável (p.p.)',retention:'Retenção de fotos (dias)'}
+const fields={height:'Altura total (m)',capacity:'Capacidade (L)',diameter:'Diâmetro interno (m) · 0 se desconhecido',critical:'Crítico (%)',low:'Baixo (%)',high:'Alto (%)',interval:'Intervalo (10 a 300 s)',tolerance:'Margem estável (p.p.)',retention:'Retenção de fotos (dias)'}
 $('inputs').innerHTML=Object.entries(fields).map(([key,title])=>`<label>${title}<input type="number" min="0" step="any" name="${key}" required></label>`).join('')
 function configuration(){
  const form=$('config').elements
  for(const [k,v] of Object.entries(state.s))if(k!=='regions')form[k].value=Array.isArray(v)?v.map(r=>r.join(' ')).join('\n'):v
+ form.zero.value=state.s.zero??0
+ form.full.value=state.s.full??state.s.height
+ setupLevels()
  regions=state.s.regions.slice()
  $('pick').replaceChildren(...state.refs.filter(r=>r.vision.size).map(r=>new Option('Índice '+fmt(r.vision.size,5),r.id)))
  loadReference()
@@ -86,7 +89,7 @@ $('zones').onpointerup=$('zones').onpointercancel=()=>{startPoint=null}
 $('config').onsubmit=async e=>{
  e.preventDefault()
  const data=new FormData($('config')),settings={regions}
- for(const [k,v] of data)settings[k]=k in fields?Number(v):v.trim()?v.trim().split(/\n+/).map(r=>r.trim().split(/\s+/).map(Number)):[]
+ for(const [k,v] of data)settings[k]=(k in fields||k==='zero'||k==='full')?Number(v):v.trim()?v.trim().split(/\n+/).map(r=>r.trim().split(/\s+/).map(Number)):[]
  if(settings.diameter>0&&!settings.table.length){
   const physical=Math.PI*settings.diameter**2/4*settings.height*1000
   if(Math.abs(physical-settings.capacity)>settings.capacity*.05&&!confirm('O cilindro teria '+fmt(physical)+' L. Manter a capacidade informada como referência?'))return

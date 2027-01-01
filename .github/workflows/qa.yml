@@ -30,7 +30,7 @@ jobs:
           php -m | grep pdo_mysql
           find . -name '*.php' -exec php -l {} \; | tee /tmp/lint
           ! grep -q 'Errors parsing' /tmp/lint
-          for f in web/assets/{app,vision,calibrate}.js collector/analyze.cjs; do node --check "$f"; done
+          for f in web/assets/{app,vision,calibrate,camera}.js collector/analyze.cjs; do node --check "$f"; done
           php tests/math.php
           python tests/vision.py
       - name: Smoke e integração do coletor
@@ -43,3 +43,5 @@ jobs:
           php -S 127.0.0.1:8890 -t /tmp/vale tests/router.php >/tmp/server.log 2>&1 &
           sleep 1
           python tests/qa.py http://127.0.0.1:8890/caixa_agua_qa/ qa.local.json .
+          npm install --no-save --no-audit --no-fund playwright@1.66.1
+          python tests/camera.py http://127.0.0.1:8890/caixa_agua_qa/ qa.local.json .

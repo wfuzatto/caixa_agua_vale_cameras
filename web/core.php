@@ -14,16 +14,18 @@ function audit($tank,$event,$data){
 }
 function defaults(){
     return ['height'=>30,'capacity'=>150000,'diameter'=>0,'critical'=>10,'low'=>25,'high'=>98,
-        'tolerance'=>0.9,'interval'=>60,'points'=>[[0.21667,0],[0.87292,30]],'table'=>[],
+        'zero'=>0,'full'=>30,'tolerance'=>0.9,'interval'=>60,'points'=>[[0.21667,0],[0.87292,30]],'table'=>[],
         'regions'=>[],'limits'=>[[25,98],[25,98]],'retention'=>30];
 }
 function settings($input){
     if(!is_array($input))fail('Configuração ausente');
     $s=array_intersect_key($input,defaults());
-    foreach(['height','capacity','diameter','critical','low','high','interval','tolerance','retention'] as $k){
+    $s['zero']??=0;$s['full']??=$s['height']??0;
+    foreach(['height','capacity','diameter','critical','low','high','interval','tolerance','retention','zero','full'] as $k){
         if(!is_numeric($s[$k]??null)||!is_finite((float)$s[$k])||$s[$k]<0)fail('Valor inválido em '.$k);
         $s[$k]=(float)$s[$k];
     }
+    if($s['zero']>=$s['full']||$s['full']>$s['height'])fail('O nível de 0% deve ficar abaixo do nível de 100%, dentro da altura da caixa.');
     if($s['height']<=0||$s['capacity']<=0||$s['critical']>=$s['low']||$s['low']>=$s['high']||
        $s['high']>100||$s['interval']<10||$s['interval']>300||$s['retention']<1||$s['tolerance']>100)fail('Confira dimensões, intervalo e limites');
     foreach(['points','table','regions','limits'] as $key){
@@ -59,6 +61,11 @@ function interpolate($x,$points,$perspective=false){
     }
     return null;
 }
+function levelPct($h,$s){
+    $low=$s['zero']??0;
+    $high=$s['full']??$s['height'];
+    return round(max(0,min(100,100*($h-$low)/($high-$low))),3);
+}
 function measure($size,$s){
     $p=$s['points'];$a=$p[0][0];$b=end($p)[0];
     // Tolerância de quantização das referências (até 3 pixels em 480).
@@ -67,7 +74,7 @@ function measure($size,$s){
     $h=interpolate($size,$p,true);
     if($h===null)return [null,null,null,'Fora da faixa calibrada'];
     $l=$s['table']?interpolate($h,$s['table']):$s['capacity']*$h/$s['height'];
-    return [round($h,4),round($l,2),round(100*$l/$s['capacity'],3),null];
+    return [round($h,4),round($l,2),levelPct($h,$s),null];
 }
 function median($a){sort($a);$n=count($a);return ($a[intdiv($n,2)]+$a[intdiv($n-1,2)])/2;}
 function trend($rows,$s){
@@ -86,7 +93,7 @@ function trend($rows,$s){
     $min=$s['interval']<=90?2:1;
     if(count($early)<$min||count($late)<$min||count($seen)<ceil(630/$s['interval']))return $unknown;
     $diff=fn($k)=>median(array_column($late,$k))-median(array_column($early,$k));
-    $p=$diff('pct');
+    $p=100*$diff('liters')/$s['capacity'];
     return ['label'=>abs($p)<=$s['tolerance']?'Estável':($p>0?'Subindo':'Caindo'),
         'delta'=>round($diff('liters')),'rate'=>round(3600*$diff('liters')/$diff('ts'))];
 }

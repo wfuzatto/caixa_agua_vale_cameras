@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
 <link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/vision.js"></script><script defer src="assets/app.js"></script><script defer src="assets/calibrate.js"></script>
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/vision.js"></script><script defer src="assets/app.js"></script><script defer src="assets/calibrate.js"></script><script defer src="assets/camera.js"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -20,7 +20,7 @@
 <nav>
 <button data-page="home">Visão geral</button><button data-page="history">Histórico</button>
 <button data-page="photos">Fotos e análise</button><button data-page="alerts">Alertas <b id="count"></b></button>
-<button data-page="settings" class="tech">Calibração</button><button data-page="manage" class="admin">Administração</button>
+<button data-page="settings" class="tech">Calibração</button><button data-page="manage" class="admin">Administração</button><button data-page="camera" class="admin">Câmeras</button>
 </nav><div class="account"><span id="account"></span><button id="logout">Sair</button></div>
 </aside>
 <main>
@@ -54,8 +54,43 @@
 <button class="btn btn-primary" id="save">Salvar análise</button></div></article>
 <article class="panel mt-3"><h5>Referências</h5><div id="gallery"></div></article></section>
 <section id="alerts" class="panel"><h5>Ocorrências</h5><div id="events"></div></section>
+<section id="camera">
+<div class="split">
+<form id="camForm" class="panel" autocomplete="off">
+<h5>Conexão da câmera <span id="bridge"></span></h5>
+<p id="camStatus"></p>
+<div class="row gx-3">
+<label class="col-8">IP da câmera<input name="ip" required placeholder="192.168.1.100" inputmode="decimal"></label>
+<label class="col-4">Porta<input name="port" type="number" required min="1" max="65535" value="80"></label>
+<label class="col-12">Protocolo<select name="protocol"><option value="http">HTTP · Foto</option><option value="https">HTTPS · Foto</option><option value="rtsp">RTSP · Vídeo</option></select></label>
+<label class="col-12">Caminho da câmera<input name="path" required list="paths" value="/ISAPI/Streaming/channels/101/picture" maxlength="500"></label>
+<datalist id="paths"><option value="/ISAPI/Streaming/channels/101/picture"><option value="/cgi-bin/snapshot.cgi"><option value="/snapshot.jpg"><option value="/Streaming/Channels/101"><option value="/cam/realmonitor?channel=1&amp;subtype=0"></datalist>
+<label class="col-sm-6">Usuário<input name="user" maxlength="120" autocomplete="off"></label>
+<label class="col-sm-6">Senha<input name="password" type="password" autocomplete="new-password" maxlength="300"></label>
+</div>
+<label id="keepWrap" class="d-flex gap-2" hidden><input type="checkbox" id="keep"> Usar a senha cadastrada</label>
+<p>Use o caminho de foto ou vídeo do modelo. O teste não altera a captura atual.</p>
+<div class="d-flex gap-3 flex-wrap"><button disabled id="camTest" class="btn btn-primary">Testar conexão</button><button type="button" id="camToggle" class="link" hidden></button></div>
+</form>
+<article class="panel"><h5>Prévia da câmera</h5>
+<div class="preview" style="height:320px" id="camView">Teste a conexão para ver a imagem</div>
+<p class="mt-3" id="camMessage" role="status">Confira o enquadramento antes de salvar.</p>
+<button id="camSave" disabled class="btn btn-primary">Salvar e ativar câmera</button>
+<div><button id="camRef" hidden class="link mt-3">Guardar foto como referência</button></div>
+</article>
+</div></section>
 <section id="settings" class="panel"><form id="config">
 <h5>Geometria e limites</h5><div class="fields" id="inputs"></div>
+<h5>Escala de nível</h5>
+<p>Defina as alturas a partir do fundo. O percentual e os alertas seguem esta faixa. Os litros e a coluna de água continuam em valores físicos.</p>
+<div class="row"><label class="col-sm-6">0% · nível vazio (m)<input type="number" name="zero" min="0" step="any" required></label>
+<label class="col-sm-6">100% · nível cheio (m)<input type="number" name="full" min="0" step="any" required></label></div>
+<p id="midLevel" class="pill"></p>
+<details class="mb-4"><summary>Calibrar os extremos com duas fotos</summary>
+<p class="mt-2">Selecione fotos feitas exatamente nos níveis acima. Aplicar substitui a curva de imagem por dois pontos. Confira e salve a calibração abaixo.</p>
+<div class="split"><label>Referência de 0%<select id="lowPic"></select><img class="w-100 mt-2 rounded" style="height:180px;object-fit:contain" id="lowImg" hidden alt="Nível mínimo"></label>
+<label>Referência de 100%<select id="highPic"></select><img class="w-100 mt-2 rounded" style="height:180px;object-fit:contain" id="highImg" hidden alt="Nível máximo"></label></div>
+<button type="button" id="applyPics" class="btn btn-outline-primary">Aplicar fotos à curva</button></details>
 <h5>Curva de calibração</h5><p>Informe um par por linha, com ponto decimal e espaço entre os números. Use o índice extraído em Fotos e análise e a altura medida em campo. Ordene do menor para o maior.</p>
 <div class="fields"><label>Índice e altura (m)<textarea name="points" required></textarea></label>
 <label>Altura (m) e litros · opcional<textarea name="table" placeholder="0 0&#10;30 150000"></textarea></label>

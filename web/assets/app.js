@@ -6,6 +6,7 @@ const date=t=>new Date(t*1000).toLocaleString('pt-BR')
 const flow=j=>j===null?'Inconclusivo':j?'Jato visível':'Sem jato'
 const photo=id=>'api.php?action=photo&id='+Number(id)
 const icons=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M3 3v18h18M6 16l5-6 4 3 6-8','M2 6h5l2-3h6l2 3h5v15H2zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0','M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM10 21h4','M3 6h5m4 0h9M3 17h10m4 0h4M8 4h4v4H8zM13 15h4v4h-4z','M4 21v-4a8 6 0 0 1 16 0v4M16 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0']
+icons.push('M2 6h13v12H2zM15 10l7-4v12l-7-4z')
 document.querySelectorAll('nav button').forEach((b,i)=>{
  b.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="${icons[i]}"/></svg>`)
  b.onclick=()=>go(b.dataset.page)
@@ -25,12 +26,13 @@ async function api(action,data){
 }
 function go(next){
  page=next;offset=0
- for(const k of ['home','history','photos','alerts','settings','manage','plot'])$(k).hidden=k==='plot'?!['home','history'].includes(next):k!==next
+ for(const k of ['home','history','photos','alerts','settings','manage','camera','plot'])$(k).hidden=k==='plot'?!['home','history'].includes(next):k!==next
  for(const b of document.querySelectorAll('nav button')){
   b.classList.toggle('active',b.dataset.page===page)
   if(b.dataset.page===page)$('title').textContent=b.childNodes[1].textContent.trim()
  }
  if(page==='settings')configuration()
+ if(page==='camera')cameraSetup();else resetCamera()
  render()
 }
 async function refresh(init=false){
@@ -72,21 +74,21 @@ function render(){
  const sample=!last&&refs.length
  const r=last||refs[0],v=r?.vision
  const warnings=[]
- if(sample)warnings.push('Foto de referência. Nenhuma captura operacional.')
- if(s.points.length===2)warnings.push('Estimativa provisória com dois pontos.')
- if(last&&last.version!==version)warnings.push('Última captura da versão anterior.')
- if(last&&last.reason)warnings.push(last.reason+(valid?' • Último nível válido '+fmt(valid.pct,1)+'% em '+date(valid.ts):''))
+ if(sample&&page!=='camera')warnings.push('Foto de referência. Nenhuma captura operacional.')
+ if(page!=='camera'&&s.points.length===2)warnings.push('Estimativa provisória com dois pontos.')
+ if(page!=='camera'&&last&&last.version!==version)warnings.push('Última captura da versão anterior.')
+ if(page!=='camera'&&last&&last.reason)warnings.push(last.reason+(valid?' • Último nível válido '+fmt(valid.pct,1)+'% em '+date(valid.ts):''))
  $('notice').textContent=warnings.join(' ');$('notice').hidden=!warnings.length
  $('status').innerHTML='<span class="pill '+(sample||stale||!last||last.reason?'warn':'')+'">● '+(sample?'Referência':!last?'Aguardando captura':stale?'Sem atualização':last.reason?'Leitura inválida':last.source==='manual'?'Captura manual':'Câmera online')+'</span>'
  $('clock').textContent=r?(sample?'Cadastro • ':'Última captura • ')+date(r.ts):'Sem leituras'
  $('capacity').textContent=fmt(s.capacity)+' L'
  const cards=[
  ['Nível',fmt(r?.pct,1),'%','Limite baixo · '+fmt(s.low)+'%'],
- ['Volume útil',fmt(r?.liters),'L','Capacidade · '+fmt(s.capacity)+' L'],
- ['Coluna de água',fmt(r?.height,2),'m','Altura útil · '+fmt(s.height,2)+' m'],
+ ['Volume total',fmt(r?.liters),'L','Capacidade · '+fmt(s.capacity)+' L'],
+ ['Coluna de água',fmt(r?.height,2),'m','Altura total · '+fmt(s.height,2)+' m'],
  ['Tendência',stale?'—':trend.label,'',stale||trend.rate===null?'Janela de 15 min':fmt(trend.delta)+' L · '+fmt(trend.rate)+' L/h']]
  $('metrics').innerHTML=cards.map(([a,b,c,d])=>`<div class="panel">${a}<strong>${b} <em>${c}</em></strong><span>${d}</span></div>`).join('')
- const level=r?.height==null?0:Math.min(100,100*r.height/s.height)
+ const level=r?.pct??0
  $('water').style.height=level+'%';$('water').hidden=!level
  $('gaugeText').textContent=r?.pct==null?'—':fmt(r.pct)+'%'
  $('inlets').innerHTML=['Fluxo geral','Entrada A','Entrada B'].map((k,i)=>'<div>'+k+'<b>'+flow(!v?null:i?v.jets[i-1]:v.flow)+'</b></div>').join('')
@@ -170,7 +172,7 @@ function list(){
 }
 $('prev').onclick=()=>{offset-=25;list()};$('next').onclick=()=>{offset+=25;list()}
 $('hours').onchange=()=>{offset=0;custom='';$('range').hidden=$('hours').value!=='custom';if($('range').hidden)refresh()};$('unit').onchange=draw
-$('tank').onchange=()=>{tank=Number($('tank').value);clearPhoto();refresh(true)}
+$('tank').onchange=()=>{resetCamera();tank=Number($('tank').value);clearPhoto();refresh(true)}
 $('overlay').onclick=()=>{mark=!mark;$('overlay').textContent=mark?'Ver original':'Ver análise';render()}
 $('upload').onclick=()=>{go('photos');$('file').click()}
 $('logout').onclick=async()=>{await api('logout',{});location.reload()}

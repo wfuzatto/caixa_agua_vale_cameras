@@ -21,17 +21,25 @@ Requer PHP 8.1 ou posterior com PDO MySQL, Apache 2.4 e MariaDB ou MySQL. Bootst
 - **Locaweb** — publique apenas o conteúdo de web, configure credenciais específicas do ambiente e HTTPS. Se o plano não oferecer terminal, execute o instalador num banco local novo, exporte a estrutura com os cadastros iniciais e importe no banco do painel de hospedagem. Verifique suporte a .htaccess, PDO MySQL, limite de envio de 3 MB ou mais e cota de banco. Valide que local.php e core.php retornam 403 e que api.php sem sessão retorna 401. Faça backup antes de alterações.
 - Não publique collector, tests, configurações locais, arquivos do Git ou instalador no diretório web. Não compartilhe a senha e o token do coletor. O token é comum às caixas desta instalação. Use uma instalação por organização. Administradores criam caixas e usuários. Técnicos analisam imagens e calibram. Operadores consultam todas as caixas e reconhecem alertas.
 
-## Captura automática
+## Câmeras e captura automática
 
-No computador local junto à câmera, use Node.js 20+ e Python 3.10+.
+Atualização de uma instalação existente — faça backup, preserve web/local.php, aplique schema.sql no mesmo banco (as tabelas usam CREATE TABLE IF NOT EXISTS), atualize a pasta web e instale o coletor atualizado. O painel usa PHP com OpenSSL. Não substitua o token ao atualizar, pois ele também protege as credenciais salvas. Guarde cópia segura dele fora do banco.
+
+No computador da rede das câmeras, use Node.js 20+ e Python 3.10+. Copie collector/example.json para collector/camera.local.json uma vez, ajustando apenas url e token. No modo painel, a origem, a caixa e o intervalo vêm do cadastro web.
 
     python -m pip install -r collector/requirements.txt
-    python collector/monitor.py collector/camera.local.json --once
-    python collector/monitor.py collector/camera.local.json
+    python collector/panel.py collector/camera.local.json
 
-Antes do teste, copie collector/example.json para collector/camera.local.json. Ajuste url, tank, token e source. A origem aceita uma URL de foto HTTP(S), um fluxo RTSP ou o índice numérico USB. Use uma origem por processo e mantenha o intervalo igual ao do painel, 60 segundos por padrão. Proteja a configuração e a pasta da fila. Para iniciar com o Windows, configure o Agendador de Tarefas com o executável Python e caminhos absolutos para o script e a configuração, sem --once. Mantenha o computador ligado.
+Deixe uma instância em execução por instalação. Para reiniciar automaticamente com o Windows, o Agendador de Tarefas pode executar Python com os caminhos absolutos para panel.py e camera.local.json. O modo antigo de fonte única continua disponível em monitor.py. Não o execute simultaneamente para a mesma câmera.
 
-O coletor captura três quadros, seleciona o resultado mediano válido e exige concordância em pelo menos dois quadros para declarar o fluxo. O OpenCV lê e redimensiona imagens. O Node executa o mesmo detector de cor, textura e geometria do painel. A fila local persiste até confirmação pelo servidor, com identificador único por captura. Monitore o espaço local durante indisponibilidades prolongadas. Três imagens idênticas consecutivas são sinalizadas como possível congelamento.
+1. Abra o painel como administrador via localhost ou HTTPS. Selecione uma caixa e abra **Câmeras**. Uma câmera por caixa, com várias caixas por coletor.
+2. Informe IPv4 da rede privada, porta, protocolo, caminho, usuário e senha da câmera. HTTP e HTTPS usam uma foto JPEG ou PNG por requisição com autenticação Basic ou Digest. RTSP usa o fluxo de vídeo por TCP. Verifique o caminho no equipamento. Prefira uma conta somente para leitura e HTTPS com certificado válido quando disponível.
+3. Clique em **Testar conexão**. Confira a imagem. A solicitação temporária mantém os dados de conexão cifrados e a prévia por até três minutos, com limpeza na próxima consulta. O teste não muda a câmera ativa. É possível guardar a prévia nas referências separadamente.
+4. Clique em **Salvar e ativar câmera** para confirmar. O coletor consulta o painel a cada três segundos. A captura segue o intervalo da calibração. É possível pausar ou retomar pelo painel. Alterar o destino exige informar novamente a senha. No banco, os dados de conexão usam AES-256-GCM. A senha salva não retorna ao navegador.
+5. Em **Calibração**, escolha em metros as alturas correspondentes a **0%** e **100%**. Por exemplo, com 2 m e 28 m, uma coluna de 15 m corresponde a 50%. O percentual de altura fica limitado a 0–100% e orienta os alertas. Os litros permanecem físicos, inclusive na reserva inferior. A tendência usa variação do volume físico em relação à capacidade total.
+6. Se também for necessário definir a curva óptica, escolha duas fotos correspondentes às alturas marcadas e aplique a curva antes de salvar. Isso substitui os pontos anteriores no formulário. Para preservar uma curva já aferida, altere somente as alturas da escala. A calibração passa a valer para as próximas leituras.
+
+O coletor captura três quadros, seleciona a mediana válida e exige concordância em pelo menos dois quadros para declarar o fluxo. OpenCV lê as imagens e o Node executa o mesmo detector do painel. A fila local persiste até confirmação do servidor. Após pausar ou trocar de câmera, capturas pendentes da revisão antiga são descartadas. Três imagens idênticas consecutivas geram alerta de possível congelamento.
 
 O painel atualiza a visão geral a cada 15 segundos nos intervalos relativos. As regras são avaliadas ao receber leituras ou consultar o painel. Para detectar indisponibilidade com painel fechado, agende também uma chamada independente por minuto a api.php?action=tick com o cabeçalho X-Collector configurado em segredo. Os alertas ficam no painel. Não há acionamento de válvulas, envio de mensagens ou controle da bomba.
 

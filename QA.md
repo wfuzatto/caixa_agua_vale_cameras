@@ -20,3 +20,9 @@ O perfil fornecido foi exercitado no Windows com XAMPP, PHP 8.2, MariaDB 10.4, C
 4. Confirme as entradas A e B isoladas, simultâneas e fechadas. Conte falsos alarmes, ausências e inconclusivos por saída, incluindo espuma residual.
 5. Verifique perda de rede, enquadramento, reflexos e lente molhada. Ajuste limites de abertura, fechamento e alerta com a equipe operacional. Verifique recuperação após a reconexão.
 6. Repita smoke e teste de restauração de backup na hospedagem selecionada antes de uso contínuo.
+
+## Câmeras e escala
+
+Execute python tests/camera.py http://127.0.0.1/caixa_agua_qa/ acesso.local.json pasta-de-fotos com Playwright, Chrome e dependências do coletor, numa base de testes isolada sem coletor em execução. O roteiro inicia uma câmera HTTP simulada autenticada com a imagem middle.png, valida falha de senha, prévia sem leitura, armazenamento da referência, ativação, captura automática, pausa, edição, escala e layout móvel. Loopback para a câmera simulada só é habilitado no coletor de testes com URL _qa/ e test_loopback explícito.
+
+A suíte de cálculos verifica 0%, 50%, 100%, saturação e preservação do volume com tabela não linear. A suíte de navegador também aplica duas fotos ao formulário sem sobrescrever a calibração do banco.

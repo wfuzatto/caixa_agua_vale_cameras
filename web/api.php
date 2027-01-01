@@ -20,7 +20,7 @@ $in=$post?json_decode(file_get_contents('php://input'),true):$_GET;
 if(!is_array($in))fail('Dados inválidos');
 $agent=isset($_SERVER['HTTP_X_COLLECTOR']);
 if($agent){
-    if(strlen($c['token'])<32||!hash_equals($c['token'],$_SERVER['HTTP_X_COLLECTOR'])||!in_array($action,['regions','save','tick']))fail('Coletor não autorizado',403);
+    if(strlen($c['token'])<32||!hash_equals($c['token'],$_SERVER['HTTP_X_COLLECTOR'])||!in_array($action,['regions','save','tick','camPoll','camResult']))fail('Coletor não autorizado',403);
     $role='coletor';
 }else{
     session_name('vale_nivel');
@@ -40,6 +40,7 @@ if($agent){
     session_write_close();
 }
 if(!in_array($action,['state','photo','regions','tick','csv','history'])&&!$post)fail('Use POST',405);
+if(str_starts_with($action,'cam'))require __DIR__.'/cameras.php';
 if($action==='photo'){
     $row=one('SELECT image FROM photos WHERE reading_id=?',(int)($in['id']??0));
     if(!$row)fail('Foto expirada',404);
@@ -92,7 +93,7 @@ if($action==='review'&&in_array($role,['admin','tecnico'])){
     audit($id,'Revisão manual',['anterior'=>$r,'altura'=>$h,'motivo'=>$note]);
     $v=json_decode($r['vision'],true);
     $v['reviewed']=true;
-    sql('UPDATE readings SET height=?,liters=?,pct=?,reason=NULL,vision=? WHERE id=?',$h,$l,100*$l/$s['capacity'],json_encode($v),$rid);
+    sql('UPDATE readings SET height=?,liters=?,pct=?,reason=NULL,vision=? WHERE id=?',$h,$l,levelPct((float)$h,$s),json_encode($v),$rid);
     out(['ok'=>true]);
 }
 if($action==='save'&&$role!=='operador'){
@@ -115,6 +116,10 @@ if($action==='save'&&$role!=='operador'){
     $digest=hash('sha256',$image);
     if($agent){
         if(isset($in['version'])&&(int)$in['version']!==$version)$v=['size'=>null,'flow'=>null,'jets'=>[null,null],'reason'=>'Revisar captura de calibração anterior'];
+        if(isset($in['camera_rev'])){
+            $camera=one('SELECT rev,enabled FROM cameras WHERE tank=?',$id);
+            if(!$camera||!$camera['enabled']||$camera['rev']!=$in['camera_rev'])out(['ok'=>true,'discarded'=>true]);
+        }
         $last=sql("SELECT digest FROM readings WHERE tank=? AND source='camera' AND ts<? ORDER BY ts DESC LIMIT 2",$id,$ts)->fetchAll(PDO::FETCH_COLUMN);
         if($last===[$digest,$digest])$v=['size'=>null,'flow'=>null,'jets'=>[null,null],'reason'=>'Imagem congelada'];
     }

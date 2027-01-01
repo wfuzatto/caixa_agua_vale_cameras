@@ -34,12 +34,12 @@ def capture(source):
     finally:
         cam.release()
 
-def collect(cfg,regions):
+def collect(cfg,regions,reader=capture):
     start=int(time.time())
     frames=[]
     for i in range(3):
         if i: time.sleep(1)
-        pic=capture(cfg['source'])
+        pic=reader(cfg['source'])
         if pic is None: raise ValueError('Imagem ausente')
         frames.append((analyze(pic,regions),pic))
     valid=sorted((f for f in frames if f[0]['size']),key=lambda f:f[0]['size'])
@@ -54,7 +54,7 @@ def collect(cfg,regions):
         v['jets']=[vote([a['jets'][i] for a,_ in valid]) for i in range(2)]
     return dict(uid=uuid.uuid4().hex,tank=cfg['tank'],ts=start,vision=v,image=encode(pic))
 
-def run(cfg,once=False):
+def run(cfg,once=False,reader=capture):
     queue=ROOT/'queue'/str(int(cfg['tank']))
     queue.mkdir(parents=True,exist_ok=True)
     api=cfg['url'].rstrip('/')+'/api.php'
@@ -75,8 +75,9 @@ def run(cfg,once=False):
         except requests.RequestException: pass
         failed=False
         try:
-            record=collect(cfg,regions)
+            record=collect(cfg,regions,reader)
             if version is not None: record['version']=version
+            if 'camera_rev' in cfg:record['camera_rev']=cfg['camera_rev']
             path=queue/(str(record['ts'])+'-'+record['uid']+'.tmp')
             path.write_text(json.dumps(record))
             os.replace(path,path.with_suffix('.json'))
