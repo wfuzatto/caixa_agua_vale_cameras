@@ -1,0 +1,7 @@
+{
+  "url": "http://127.0.0.1/caixa_agua/",
+  "tank": 1,
+  "token": "PREENCHA_LOCALMENTE",
+  "source": "rtsp://CAMERA/stream",
+  "interval": 60
+}
