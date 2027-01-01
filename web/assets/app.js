@@ -150,6 +150,11 @@ function render(){
  $('water').style.height=level+'%';$('water').hidden=!level
  $('gaugeText').textContent=r?.pct==null?'—':fmt(r.pct)+'%'
  $('inlets').innerHTML=['Fluxo geral','Entrada A','Entrada B'].map((k,i)=>'<div>'+k+'<b>'+flow(!v?null:i?v.jets[i-1]:v.flow)+'</b></div>').join('')
+ if(v&&v.flow===null){
+  const hint=document.createElement('small')
+  hint.textContent=r.source==='camera'?'Fluxo sem confirmação temporal nesta captura. Confira as áreas A/B e a sequência da câmera.':'Foto isolada. O movimento do jato exige uma sequência de capturas.'
+  $('inlets').append(hint)
+ }
  $('preview').innerHTML=frame(r,mark);$('preview').onclick=()=>inspect(r)
  $('caption').textContent=!r?'Aguardando imagem':mark?'Imagem analisada • toque para ampliar':'Imagem original • toque para ampliar'
  if(['home','history'].includes(page))draw()

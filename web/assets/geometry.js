@@ -46,7 +46,7 @@ function setupLevels(){
  for(const [index,side] of ['low','high'].entries()){
   const select=$(side+'Pic'),canvas=$(side+'Img'),ctx=canvas.getContext('2d')
   const previous=select.value
-  select.replaceChildren(new Option('Escolher foto…',''),...state.refs.filter(r=>r.photo).map(r=>new Option(date(r.ts)+' · Foto '+r.id,r.id)))
+  select.value=''
   const stored=state.s.geometryRefs?.[index]
   if(stored)select.value=stored
   else if(previous)select.value=previous
@@ -115,12 +115,8 @@ function setupLevels(){
    markGallery()
    for(const side of ['low','high']){
     const select=$(side+'Pic')
-    for(const p of photos){
-     if([...select.options].some(o=>Number(o.value)===Number(p.id)))continue
-     select.add(new Option(date(p.ts)+' · Foto '+p.id,p.id))
-    }
     const stored=state.s.geometryRefs?.[side==='low'?0:1]
-    if(stored&&!select.value&&[...select.options].some(o=>Number(o.value)===Number(stored))){
+    if(stored&&!select.value&&ids.some(id=>Number(id)===Number(stored))){
      select.value=stored;select.dispatchEvent(new Event('change'))
      const index=side==='low'?0:1
      draft[index]=(state.s.geometry?.[index]||[]).slice()
