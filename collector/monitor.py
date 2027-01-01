@@ -1,6 +1,7 @@
 """Coletor de câmera. Exige Python 3.10+, OpenCV, Requests e Node 20+."""
 import json, time, sys, uuid, base64, subprocess, os
 from pathlib import Path
+from urllib.parse import urlsplit
 os.environ['OPENCV_LOG_LEVEL']='SILENT'
 import cv2
 import requests
@@ -57,7 +58,9 @@ def run(cfg,once=False):
     queue=ROOT/'queue'/str(int(cfg['tank']))
     queue.mkdir(parents=True,exist_ok=True)
     api=cfg['url'].rstrip('/')+'/api.php'
-    if not api.startswith(('https://','http://127.0.0.1/','http://localhost/')):
+    target=urlsplit(api)
+    local=target.scheme=='http' and target.hostname in ('127.0.0.1','localhost','::1')
+    if target.scheme!='https' and not local:
         raise ValueError('Use HTTPS fora do computador local')
     headers={'X-Collector':cfg['token']}
     regions=cfg.get('regions',[])
@@ -65,7 +68,7 @@ def run(cfg,once=False):
     while True:
         t=time.monotonic()
         try:
-            r=requests.get(api,params=dict(action='regions',tank=cfg['tank']),headers=headers,timeout=6)
+            r=requests.get(api,params=dict(action='regions',tank=cfg['tank']),headers=headers,allow_redirects=False,timeout=6)
             r.raise_for_status()
             regions=r.json()['regions']
             version=r.json()['version']
@@ -82,7 +85,7 @@ def run(cfg,once=False):
             print('Falha de captura:',type(e).__name__,flush=True)
         for path in sorted(queue.glob('*.json'))[:100]:
             try:
-                r=requests.post(api+'?action=save',headers=headers,json=json.loads(path.read_text()),timeout=12)
+                r=requests.post(api+'?action=save',headers=headers,allow_redirects=False,json=json.loads(path.read_text()),timeout=12)
                 r.raise_for_status()
                 if not r.json().get('ok'): raise ValueError()
                 path.unlink()
