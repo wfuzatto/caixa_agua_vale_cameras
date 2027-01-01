@@ -34,6 +34,68 @@ async function describeBoundary(rgb,w,h,g){
   return f?f.map(v=>+v.toFixed(5)):null
  }finally{clahe.delete();blur.delete();enhanced.delete();gray.delete();src.delete()}
 }
+// A menor componente do tensor de gradientes separa ondulações em
+// várias direções de uma borda linear como a parede ou a tubulação.
+function waterBoundary(gray,w,h){
+ const xx=new Float64Array(w*h),yy=new Float64Array(w*h),xy=new Float64Array(w*h)
+ for(let y=1;y<h-1;y++){
+  let a=0,b=0,c=0
+  for(let x=1;x<w-1;x++){
+   const i=y*w+x,u=gray[i+1]-gray[i-1],v=gray[i+w]-gray[i-w]
+   xx[i]=xx[i-w]+(a+=u*u);yy[i]=yy[i-w]+(b+=v*v);xy[i]=xy[i-w]+(c+=u*v)
+  }
+ }
+ const texture=new Float32Array(w*h)
+ for(let y=6;y<h-6;y++)for(let x=6;x<w-6;x++){
+  const p=y*w+x,d=5*w
+  const sum=m=>m[p+d+5]-m[p+d-5]-m[p-d+5]+m[p-d-5]
+  const a=sum(xx),b=sum(yy),c=sum(xy)
+  const minor=(a+b-Math.sqrt((a-b)**2+4*c*c))/2
+  texture[p]=Math.min(1,Math.max(0,(minor/100-8)/55))*Math.min(1,minor*5/(a+b+1))
+ }
+ const rays=Array.from({length:80},(_,i)=>[Math.cos(i*Math.PI/40),Math.sin(i*Math.PI/40)])
+ function evaluate(cx,cy,rx,ry){
+  if(rx<w*.065||rx>w*.52||cy-ry<-.06*h||cy+ry>h*1.08||ry/rx<.72||ry/rx>1.25)return null
+  let density=0,score=0,n=0,votes=0,upper=0,left=0,right=0
+  for(const [co,si] of rays){
+   const dx=rx*co,dy=ry*si
+   const sample=r=>{
+    const x=Math.round(cx+dx*r),y=Math.round(cy+dy*r)
+    return x<6||x>=w-6||y<6||y>=h-6?null:texture[y*w+x]
+   }
+   if(sample(.98)===null)continue
+   const inner=(sample(.65)+sample(.8)+sample(.9))/3
+   const rim=Math.max(sample(.985),sample(1),sample(1.02))
+   const outer=(sample(1.06)+sample(1.1)+sample(1.16))/3
+   const delta=.45*inner+.55*rim-outer
+   density+=inner;score+=delta
+   if(delta>.3){votes++;if(si<-.5)upper++;if(co<-.5)left++;if(co>.5)right++}
+   n++
+  }
+  if(density<n*.27||n<52||votes<n*.35||upper<4||left<4||right<2)return null
+  return {cx,cy,rx,ry,score:score/80+.15*votes/80+.15*rx/w+.15*density/n,support:votes/n}
+ }
+ let pool=[]
+ function add(x,y,a,b){
+  const c=evaluate(x,y,a,b)
+  if(c)pool.push(c)
+ }
+ for(let d=.14;d<1.04;d+=.035){
+  for(let x=.39;x<=.59;x+=.04)for(let y=.39;y<.87;y+=.035)
+   for(const ratio of [.85,1,1.12])add(x*w,y*h,d*w/2,d*w/2*ratio)
+ }
+ for(const step of [6,3,1]){
+  const top=pool.sort((a,b)=>b.score-a.score).slice(0,12)
+  pool=top.slice()
+  for(const c of top)for(const x of [-step,0,step])for(const y of [-step,0,step])
+   for(const a of [-step,0,step])for(const b of [-step,0,step])
+    add(c.cx+x,c.cy+y,c.rx+a,c.ry+b)
+ }
+ const best=pool.sort((a,b)=>b.score-a.score)[0]
+ return best&&best.score>.80?best:null
+}
+
+
 async function inspectTank(rgb,w,h,regions=[],geometry=[]){
  const {cv}=await visionReady
  const n=w*h,gray=new Uint8Array(n)
@@ -68,13 +130,28 @@ async function inspectTank(rgb,w,h,regions=[],geometry=[]){
   cv.Canny(blur,edges,35,90)
   const raw=blur.data
   const at=(x,y)=>raw[Math.max(0,Math.min(h-1,Math.round(y)))*w+Math.max(0,Math.min(w-1,Math.round(x)))]
-  const candidates=[]
+
   const finish=(cx,cy,rx,ry,quality)=>({size:+(2*rx/w).toFixed(5),cx:cx/w,cy:cy/h,
     top:Math.max(0,(cy-ry)/h),bottom:Math.min(1,(cy+ry)/h),quality,flow:null,jets:[null,null],regions,reason:null,algorithm:2})
+  const water=waterBoundary(gray,w,h)
+  function measuredWater(){
+   quality.water=+water.score.toFixed(3)
+   quality.geometry=+water.support.toFixed(3)
+   quality.texture=+Math.min(1,water.score).toFixed(3)
+   quality.provisional=geometry.length!==2
+   return finish(water.cx,water.cy,water.rx,water.ry,quality)
+  }
+  if(water&&geometry.length!==2)return measuredWater()
   // Cada referência descreve a elipse da água na imagem. Coordenadas em unidades de largura.
   if(geometry.length===2){
    const [lo,hi]=geometry,low=lo[2]/2,high=hi[2]/2
    if(!(low>0&&high>low))return invalid('Referências geométricas inválidas')
+   if(water){
+    const u=(water.rx/w-low)/(high-low)
+    const x=lo[0]+u*(hi[0]-lo[0]),y=lo[1]+u*(hi[1]-lo[1])
+    if(Math.hypot(water.cx/w-x,water.cy/h-y)>.19)
+     return invalid('Posição da água incompatível com a calibração')
+   }
    const scored=[]
    const edgeMap=edges.data
    for(let k=0;k<=160;k++){
@@ -106,11 +183,34 @@ async function inspectTank(rgb,w,h,regions=[],geometry=[]){
     const target=lo[4]&&hi[4]?lo[4].map((v,i)=>v+u*(hi[4][i]-v)):null
     const distance=target?f.reduce((s,v,i)=>s+Math.abs(v-target[i])*[2,1,1,.3][i],0):0
     const score=target?-distance*100+support/count:edge+0.65*Math.abs(inside-outside)+8*support/count
-    scored.push({cx,cy,rx:radius*w,ry,score:score+.15*canny/count,edge,canny:canny/count,texture:Math.abs(inside-outside),support:support/count})
+    scored.push({cx,cy,rx:radius*w,ry,distance:target?distance:null,score:score+.15*canny/count,edge,canny:canny/count,texture:Math.abs(inside-outside),support:support/count})
    }
    scored.sort((a,b)=>b.score-a.score)
    const best=scored[0]
+   if(water&&best&&best.distance!==null&&best.distance<.001&&best.support>.32&&Math.abs(best.rx-water.rx)<w*.065)return finish(best.cx,best.cy,best.rx,best.ry,quality)
+   if(water&&(!best||Math.abs(best.rx-water.rx)>w*.035||
+      Math.abs(best.cy-best.ry-water.cy+water.ry)>h*.08)){
+    if(water.rx/w<low-.025||water.rx/w>high+.065)
+     return invalid('Coroa da água fora da calibração')
+    return measuredWater()
+   }
    if(!best||best.edge<4||best.support<.32)return invalid('Borda com baixa confiança')
+   if(!water){
+    // Água parada pode ser lisa. Exigir mudança persistente entre as
+    // faixas internas e externas, em vez de um pico estreito de brilho.
+    let positive=0,negative=0,seen=0
+    for(let i=0;i<64;i++){
+     const angle=i*Math.PI/32,dx=best.rx*Math.cos(angle),dy=best.ry*Math.sin(angle)
+     const x=best.cx+dx*1.14,y=best.cy+dy*1.14
+     if(x<1||y<1||x>=w-1||y>=h-1)continue
+     const sample=r=>gray[Math.round(best.cy+dx*r)*w+Math.round(best.cx+dy*r)]
+     const diff=medianVision([.78,.82,.86,.90,.94].map(sample))-medianVision([1.05,1.07,1.09,1.11,1.14].map(sample))
+     if(diff>8)positive++
+     if(diff< -8)negative++
+     seen++
+    }
+    if(seen<24||Math.max(positive,negative)<seen*.62)return invalid('Coroa sem confirmação · possível anel da parede')
+   }
    const other=scored.find(c=>Math.abs(c.rx-best.rx)>w*.025)
    quality.geometry=+best.support.toFixed(3)
    quality.texture=+Math.min(1,best.texture/20).toFixed(3)
@@ -120,67 +220,7 @@ async function inspectTank(rgb,w,h,regions=[],geometry=[]){
    if(other&&best.score-other.score<.6)return invalid('Limites concorrentes · confira a calibração')
    return finish(best.cx,best.cy,best.rx,best.ry,quality)
   }
-  const contours=keep(new cv.MatVector()),hier=keep(new cv.Mat())
-  cv.findContours(edges,contours,hier,cv.RETR_LIST,cv.CHAIN_APPROX_NONE)
-  for(let i=0;i<contours.size();i++){
-   const c=contours.get(i)
-   try{
-    if(c.rows<40)continue
-    const box=cv.boundingRect(c)
-    if(box.width<w*.12||box.height<h*.10)continue
-    const e=cv.fitEllipse(c)
-    // Rotação fornecida pelo OpenCV em graus, eixo local X de width.
-    const [cx,cy]=[e.center.x,e.center.y],a=e.size.width/2,b=e.size.height/2
-    if(a<1||b<1||Math.abs(cx/w-.49)>.16||cy/h<.30||cy/h>.89)continue
-    const angle=e.angle*Math.PI/180,co=Math.cos(angle),si=Math.sin(angle)
-    const rx=Math.sqrt(a*a*co*co+b*b*si*si),ry=Math.sqrt(a*a*si*si+b*b*co*co)
-    if(rx/w<.065||rx/w>.51||ry/rx<.62||ry/rx>1.55)continue
-    const data=c.data32S
-    let err=0,count=0
-    for(let j=0;j<data.length;j+=Math.max(2,Math.floor(data.length/160/2)*2)){
-     const dx=data[j]-cx,dy=data[j+1]-cy
-     const radius=Math.sqrt(((dx*co+dy*si)/a)**2+((-dx*si+dy*co)/b)**2)
-     err+=Math.abs(radius-1);count++
-    }
-    err/=count
-    if(err>.065)continue
-    let boundary=0,inside=0,outside=0,valid=0
-    function texture(x,y){
-     const v=at(x,y)
-     return (Math.abs(v-at(x+2,y))+Math.abs(v-at(x-2,y))+Math.abs(v-at(x,y+2))+Math.abs(v-at(x,y-2)))/4
-    }
-    for(let j=0;j<64;j++){
-     const t=2*Math.PI*j/64,dx=a*Math.cos(t)*co-b*Math.sin(t)*si,dy=a*Math.cos(t)*si+b*Math.sin(t)*co
-     const x=cx+dx,y=cy+dy
-     if(x<4||x>=w-4||y<4||y>=h-4)continue
-     const step=4/Math.max(5,Math.hypot(dx,dy))
-     boundary+=Math.abs(at(cx+dx*(1-step),cy+dy*(1-step))-at(cx+dx*(1+step),cy+dy*(1+step)))
-     inside+=texture(cx+dx*.85,cy+dy*.85)
-     outside+=texture(cx+dx*1.15,cy+dy*1.15)
-     valid++
-    }
-    if(valid<48)continue
-    boundary/=valid;inside/=valid;outside/=valid
-    const difference=Math.abs(inside-outside)
-    // A textura pode ser mais forte em qualquer lado, inclusive com água parada.
-    const score=boundary+1.8*difference-45*err-8*Math.abs(cx/w-.49)
-    candidates.push({cx,cy,rx,ry,score,boundary,difference,err,inside})
-   }finally{c.delete()}
-  }
-  candidates.sort((a,b)=>b.score-a.score)
-  const best=candidates[0]
-  if(!best)return invalid('Limite da água não identificado')
-  quality.geometry=+Math.max(0,Math.min(1,1-best.err/.065)).toFixed(3)
-  quality.texture=+Math.min(1,best.difference/12).toFixed(3)
-  quality.boundary=+best.boundary.toFixed(1)
-  // Elipses concorrentes de parede e água tornam a leitura ambígua.
-  const other=candidates.find(c=>Math.abs(c.rx-best.rx)>w*.035)
-  quality.separation=other?+(best.score-other.score).toFixed(2):null
-  if(best.boundary<5||best.score<6)return invalid('Borda da água com baixa confiança')
-  if(other&&best.score-other.score<1.2)return invalid('Limites concorrentes · confira a calibração')
-  const {cx,cy,rx,ry}=best
-  quality.provisional=true
-  return finish(cx,cy,rx,ry,quality)
+  return invalid('Coroa da água sem confirmação de textura')
  }finally{for(const m of mats.reverse())m.delete()}
 }
 // Movimento temporal em regiões relativas à superfície, com compensação de brilho.

@@ -32,6 +32,21 @@ for mode in ['color','gray','dim']:
         assert result['result'][i]['size'] and abs(result['result'][i]['size']-expected)<.035
     assert result['result'][1]['quality']['mode']==('diurno' if mode=='color' else 'monocromático')
     assert abs(result['result'][1]['size']-.45)<.06
+# A sharp wall ring must not win over the smaller, textured surface.
+wall=np.full((480,480,3),75,np.uint8)
+for radius in range(150,315,16):
+    cv2.ellipse(wall,(220,340),(radius,round(radius*.9)),0,0,360,(135,)*3,3)
+pool=wall.copy()
+yy,xx=np.mgrid[:480,:480]
+mask=((xx-220)/140)**2+((yy-340)/128)**2<=1
+pool[mask]=rng.integers(20,90,(mask.sum(),1),dtype=np.uint8)
+for frame in (pool,wall):
+    r=analyze(frame)
+    if frame is wall:
+        assert r['size'] is None,r
+        assert analyze(frame,[],[[.46,.71,.2,.09],[.46,.71,.9,.405]])['size'] is None
+    else:
+        assert r['size'] and abs(r['size']-280/480)<.055 and abs(r['top']-212/480)<.045,r
 for value in [0,127,255]:
     r=analyze(np.full((500,480,3),value,dtype=np.uint8))
     assert r['size'] is None and 'Visibilidade insuficiente' in r['reason']
