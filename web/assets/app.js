@@ -63,7 +63,6 @@ function paintJets(img){
  const ratio=img.naturalWidth/img.naturalHeight
  const ns='http://www.w3.org/2000/svg'
  svg.replaceChildren()
- parent.querySelectorAll('.jetTag').forEach(t=>t.remove())
  boxes.forEach(([l,t,r,b],i)=>{
   const clamp=n=>Math.max(0,Math.min(100,n))
   const x=clamp(100*(v.cx+v.size*l)),y=clamp(100*(v.cy+v.size*t*ratio))
@@ -74,13 +73,6 @@ function paintJets(img){
   const rect=document.createElementNS(ns,'rect')
   for(const [k,n] of Object.entries({x,y,width:right-x,height:bottom-y,stroke:color,fill:color,'fill-opacity':.13,'stroke-width':2,'vector-effect':'non-scaling-stroke','stroke-dasharray':status===null?'5 3':'none'}))rect.setAttribute(k,n)
   svg.append(rect)
-  const tag=document.createElement('span')
-  tag.className='jetTag'
-  tag.style.left=Math.min(x,55)+'%'
-  tag.style.top=Math.max(0,y-9)+'%'
-  tag.style.borderColor=color
-  tag.textContent=(configured?'Entrada '+(i?'B':'A'):'Área de fluxo')+' · '+(status===true?'visível':status===false?'ausente':'incerto')
-  parent.append(tag)
  })
 }
 function inspect(r){
@@ -124,7 +116,7 @@ function render(){
  $('gaugeText').textContent=r?.pct==null?'—':fmt(r.pct)+'%'
  $('inlets').innerHTML=['Fluxo geral','Entrada A','Entrada B'].map((k,i)=>'<div>'+k+'<b>'+flow(!v?null:i?v.jets[i-1]:v.flow)+'</b></div>').join('')
  $('preview').innerHTML=frame(r,mark);$('preview').onclick=()=>inspect(r)
- $('caption').textContent=!r?'Aguardando imagem':mark?'Azul · contorno da água | Verde · fluxo visível | Amarelo · ausência ou incerteza. Toque para ampliar.':'Imagem original • toque para ampliar'
+ $('caption').textContent=!r?'Aguardando imagem':mark?'Imagem analisada • toque para ampliar':'Imagem original • toque para ampliar'
  if(['home','history'].includes(page))draw()
  if(page==='history')list()
  if(page==='photos'){
