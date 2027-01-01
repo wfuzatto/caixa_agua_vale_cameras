@@ -1,0 +1,98 @@
+"""Coletor de câmera. Exige Python 3.10+, OpenCV, Requests e Node 20+."""
+import json, time, sys, uuid, base64, subprocess, os
+from pathlib import Path
+os.environ['OPENCV_LOG_LEVEL']='SILENT'
+import cv2
+import requests
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent
+
+def analyze(pic, regions=None):
+    h,w=pic.shape[:2]
+    h=round(480*h/w)
+    small=cv2.resize(pic,(480,h),interpolation=cv2.INTER_AREA)
+    data=cv2.cvtColor(small,cv2.COLOR_BGR2RGB).tobytes()
+    cmd=['node',str(ROOT/'analyze.cjs'),json.dumps([480,h,regions or []])]
+    return json.loads(subprocess.check_output(cmd,input=data,timeout=15))
+
+def encode(pic):
+    h,w=pic.shape[:2]
+    if w>960:
+        pic=cv2.resize(pic,(960,round(h*960/w)),interpolation=cv2.INTER_AREA)
+    return base64.b64encode(cv2.imencode('.jpg',pic,[cv2.IMWRITE_JPEG_QUALITY,82])[1]).decode()
+
+def capture(source):
+    if isinstance(source,str) and source.startswith(('http://','https://')):
+        response=requests.get(source,timeout=10)
+        response.raise_for_status()
+        return cv2.imdecode(np.frombuffer(response.content,np.uint8),1)
+    cam=cv2.VideoCapture(source)
+    try:
+        return cam.read()[1]
+    finally:
+        cam.release()
+
+def collect(cfg,regions):
+    start=int(time.time())
+    frames=[]
+    for i in range(3):
+        if i: time.sleep(1)
+        pic=capture(cfg['source'])
+        if pic is None: raise ValueError('Imagem ausente')
+        frames.append((analyze(pic,regions),pic))
+    valid=sorted((f for f in frames if f[0]['size']),key=lambda f:f[0]['size'])
+    v,pic=(valid or frames)[len(valid)//2]
+    if len(valid)<2 or valid[-1][0]['size']-valid[0][0]['size']>.045:
+        v=dict(size=None,reason='Sequência inconsistente',jets=[None,None],flow=None)
+    else:
+        def vote(values):
+            for state in [True,False]:
+                if values.count(state)>=2:return state
+        v['flow']=vote([a['flow'] for a,_ in valid])
+        v['jets']=[vote([a['jets'][i] for a,_ in valid]) for i in range(2)]
+    return dict(uid=uuid.uuid4().hex,tank=cfg['tank'],ts=start,vision=v,image=encode(pic))
+
+def run(cfg,once=False):
+    queue=ROOT/'queue'/str(int(cfg['tank']))
+    queue.mkdir(parents=True,exist_ok=True)
+    api=cfg['url'].rstrip('/')+'/api.php'
+    if not api.startswith(('https://','http://127.0.0.1/','http://localhost/')):
+        raise ValueError('Use HTTPS fora do computador local')
+    headers={'X-Collector':cfg['token']}
+    regions=cfg.get('regions',[])
+    version=None
+    while True:
+        t=time.monotonic()
+        try:
+            r=requests.get(api,params=dict(action='regions',tank=cfg['tank']),headers=headers,timeout=6)
+            r.raise_for_status()
+            regions=r.json()['regions']
+            version=r.json()['version']
+        except requests.RequestException: pass
+        failed=False
+        try:
+            record=collect(cfg,regions)
+            if version is not None: record['version']=version
+            path=queue/(str(record['ts'])+'-'+record['uid']+'.tmp')
+            path.write_text(json.dumps(record))
+            os.replace(path,path.with_suffix('.json'))
+        except Exception as e:
+            failed=True
+            print('Falha de captura:',type(e).__name__,flush=True)
+        for path in sorted(queue.glob('*.json'))[:100]:
+            try:
+                r=requests.post(api+'?action=save',headers=headers,json=json.loads(path.read_text()),timeout=12)
+                r.raise_for_status()
+                if not r.json().get('ok'): raise ValueError()
+                path.unlink()
+                print('Sincronizado',path.stem,flush=True)
+            except Exception as e:
+                failed=True
+                print('Envio pendente:',type(e).__name__,flush=True)
+                break
+        if once: return int(failed)
+        time.sleep(max(1,cfg.get('interval',60)-(time.monotonic()-t)))
+
+if __name__=='__main__':
+    sys.exit(run(json.loads(Path(sys.argv[1]).read_text(encoding='utf-8-sig')),'--once' in sys.argv))
