@@ -44,5 +44,7 @@ jobs:
           php -S 127.0.0.1:8890 -t /tmp/vale tests/router.php >/tmp/server.log 2>&1 &
           sleep 1
           python tests/qa.py http://127.0.0.1:8890/caixa_agua_qa/ qa.local.json .
+          python tests/tenants.py http://127.0.0.1:8890/caixa_agua_qa/ qa.local.json .
           npm install --no-save --no-audit --no-fund playwright@1.66.1
+          node tests/tenants.cjs http://127.0.0.1:8890/caixa_agua_qa/ qa.local.json
           python tests/camera.py http://127.0.0.1:8890/caixa_agua_qa/ qa.local.json .

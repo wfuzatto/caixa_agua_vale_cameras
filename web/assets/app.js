@@ -1,6 +1,6 @@
 'use strict'
 const $=id=>document.getElementById(id)
-let custom='',reviewId,state,tank=1,page='home',chart,mark=true,offset=0,timer,busy=0
+let custom='',reviewId,state,tank=1,tenant=1,context,page='home',chart,mark=true,offset=0,timer,busy=0
 const fmt=(x,d=0)=>x==null?'—':Number(x).toLocaleString('pt-BR',{maximumFractionDigits:d,minimumFractionDigits:d})
 const date=t=>new Date(t*1000).toLocaleString('pt-BR')
 const flow=j=>j===null?'Inconclusivo':j?'Jato visível':'Sem jato'
@@ -17,10 +17,10 @@ function notify(msg){
 }
 window.onunhandledrejection=e=>notify(e.reason.message)
 async function api(action,data){
- const r=await fetch('api.php?action='+action+(data?'':'&tank='+tank+'&hours='+$('hours').value+custom),
- data?{method:'POST',headers:{'Content-Type':'application/json','X-Monitor':'1'},body:JSON.stringify({...data,tank})}:{})
+ const r=await fetch('api.php?action='+action+(data?'':'&tank='+tank+'&tenant='+tenant+'&hours='+$('hours').value+custom),
+ data?{method:'POST',headers:{'Content-Type':'application/json','X-Monitor':'1'},body:JSON.stringify({...data,tank,tenant})}:{})
  const obj=await r.json()
- if(r.status===401){$('shell').hidden=true;$('signin').hidden=false;state=null;if(action==='state')return}
+ if(r.status===401){$('shell').hidden=true;$('signin').hidden=false;state=null;if(['state','context'].includes(action))return}
  if(!r.ok)throw Error(obj.error)
  return obj
 }
@@ -38,6 +38,22 @@ function go(next){
 async function refresh(init=false){
  const token=++busy
  let data
+ if(init){
+  const ctx=await api('context',{})
+  if(!ctx||token!==busy)return
+  context=ctx;tenant=Number(ctx.tenant)
+  if(!ctx.tanks.some(t=>Number(t.id)===Number(tank)))tank=Number(ctx.tanks[0]?.id||0)
+  $('tenant').replaceChildren(...ctx.tenants.map(t=>new Option(t.name,t.id,false,Number(t.id)===tenant)))
+  $('tenant').disabled=!ctx.platform
+  $('newTenant').hidden=!ctx.platform
+  $('createTenant').textContent='Empresa · '+ctx.tenants.find(t=>Number(t.id)===tenant)?.name
+  document.querySelectorAll('nav button').forEach(b=>b.disabled=!tank&&b.dataset.page!=='manage')
+  if(!tank){
+   state={login:ctx.login,role:ctx.role,tanks:[],name:'Sem caixas',empty:true}
+   $('signin').hidden=true;$('shell').hidden=false
+   go(ctx.role==='admin'?'manage':'home');return
+  }
+ }
  try{data=await api('state')}catch(e){
   $('notice').hidden=false;$('notice').textContent='Sem conexão • dados desatualizados';throw e
  }
@@ -87,8 +103,17 @@ function inspect(r){
  $('detail').showModal()
 }
 function render(){
+ if(state.empty){
+  $('account').textContent=state.login;$('crumb').textContent=state.name
+  $('tank').replaceChildren(new Option('Sem caixas',''))
+  $('notice').textContent='Esta empresa ainda não possui caixas.';$('notice').hidden=false
+  $('upload').hidden=true
+  document.querySelectorAll('.admin').forEach(e=>e.hidden=state.role!=='admin')
+  return
+ }
  const {s,last,valid,refs,stale,trend,alerts,version,role,history}=state
  $('account').textContent=state.login
+ $('upload').hidden=state.role==='operador'
  $('crumb').textContent=state.name
  $('version').textContent='Calibração v'+version
  $('tank').replaceChildren(...state.tanks.map(t=>new Option(t.name+(t.pct==null?'':' · '+fmt(t.pct,1)+'%'),t.id,false,t.id==tank)))
@@ -198,16 +223,32 @@ function list(){
 $('prev').onclick=()=>{offset-=25;list()};$('next').onclick=()=>{offset+=25;list()}
 $('hours').onchange=()=>{offset=0;custom='';$('range').hidden=$('hours').value!=='custom';if($('range').hidden)refresh()};$('unit').onchange=draw
 $('tank').onchange=()=>{resetCamera();tank=Number($('tank').value);clearPhoto();refresh(true)}
+$('tenant').onchange=()=>{resetCamera();$('tokenValue').value='';$('tenantToken').hidden=true;tenant=Number($('tenant').value);tank=0;clearPhoto();refresh(true)}
 $('overlay').onclick=()=>{mark=!mark;$('overlay').textContent=mark?'Ver original':'Ver análise';render()}
 $('upload').onclick=()=>{go('photos');$('file').click()}
 $('logout').onclick=async()=>{await api('logout',{});location.reload()}
-for(const k of ['login','create','user'])$(k).onsubmit=async e=>{
+for(const k of ['login','user'])$(k).onsubmit=async e=>{
  e.preventDefault()
  const result=await api(k,Object.fromEntries(new FormData($(k))))
  $(k).reset()
- if(k==='create'){tank=result.id;clearPhoto()}
  if(k==='user')notify('Usuário criado');else refresh(true)
 }
+$('create').onsubmit=async e=>{
+ e.preventDefault()
+ const d=Object.fromEntries(new FormData($('create')))
+ const camera={ip:d.camIp,port:d.camPort,protocol:d.camProtocol,path:d.camPath,user:d.camUser,password:d.camPassword}
+ const result=await api('create',{name:d.name,height:d.height,diameter:d.diameter,capacity:d.capacity,camera})
+ $('create').reset();tank=Number(result.id);clearPhoto()
+ await refresh(true);go('camera');notify('Caixa e câmera cadastradas. Teste a conexão para ativar a captura.')
+}
+$('newTenant').onsubmit=async e=>{
+ e.preventDefault()
+ const result=await api('tenant',Object.fromEntries(new FormData($('newTenant'))))
+ $('newTenant').reset();tenant=Number(result.id);tank=0
+ await refresh(true);go('manage')
+ $('tokenValue').value=result.token;$('tenantToken').hidden=false
+}
+$('hideToken').onclick=()=>{$('tokenValue').value='';$('tenantToken').hidden=true}
 $('range').onsubmit=e=>{
  e.preventDefault()
  const d=new FormData($('range')),a=new Date(d.get('from')+'T00:00:00')/1000,b=new Date(d.get('to')+'T23:59:59')/1000

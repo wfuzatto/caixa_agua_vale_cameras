@@ -26,9 +26,9 @@ async function cameraSetup(){
   cameraState=info
   $('bridge').textContent=info.online?'● Coletor online':'● Coletor offline'
   $('bridge').className=info.online?'text-success':'text-danger'
-  $('camStatus').textContent=state.name+' · '+(!info.camera?'Sem câmera cadastrada':info.enabled?'Captura ativa':'Captura pausada')
+  $('camStatus').textContent=state.name+' · '+(!info.camera?'Sem câmera cadastrada':info.rev===0?'Aguardando teste de conexão':info.enabled?'Captura ativa':'Captura pausada')
   if(info.camera)for(const [k,v] of Object.entries(info.camera))controls[k].value=v
-  $('camToggle').hidden=!info.camera
+  $('camToggle').hidden=!info.camera||info.rev===0
   $('camToggle').textContent=info.enabled?'Pausar captura':'Retomar captura'
   $('keepWrap').hidden=!info.saved;$('keep').checked=info.saved
   controls.password.placeholder=info.saved?'Senha cadastrada':''

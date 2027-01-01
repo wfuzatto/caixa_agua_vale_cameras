@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/core.php';
+require __DIR__.'/camera_helpers.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
@@ -19,8 +20,17 @@ if(($_SERVER['CONTENT_LENGTH']??0)>3000000)fail('Foto grande demais',413);
 $in=$post?json_decode(file_get_contents('php://input'),true):$_GET;
 if(!is_array($in))fail('Dados inválidos');
 $agent=isset($_SERVER['HTTP_X_COLLECTOR']);
+$scope=null;
 if($agent){
-    if(strlen($c['token'])<32||!hash_equals($c['token'],$_SERVER['HTTP_X_COLLECTOR'])||!in_array($action,['regions','save','tick','camPoll','camResult']))fail('Coletor não autorizado',403);
+    $token=$_SERVER['HTTP_X_COLLECTOR'];
+    if(strlen($c['token'])<32||!in_array($action,['regions','save','tick','camPoll','camResult']))fail('Coletor não autorizado',403);
+    if(hash_equals($c['token'],$token)){
+        $scope=1;
+    }else{
+        $tenant=one('SELECT id FROM tenants WHERE collector_hash=?',hash('sha256',$token));
+        if(!$tenant)fail('Coletor não autorizado',403);
+        $scope=(int)$tenant['id'];
+    }
     $role='coletor';
 }else{
     session_name('vale_nivel');
@@ -31,35 +41,93 @@ if($agent){
         $u=one('SELECT * FROM users WHERE login=?',$in['login']??'');
         if(!$u||!password_verify($in['password']??'',$u['secret'])){usleep(500000);fail('Usuário ou senha incorretos',401);}
         session_regenerate_id(true);
-        $_SESSION=['role'=>$u['role'],'login'=>$u['login']];
+        $_SESSION=['login'=>$u['login']];
         out(['ok'=>true]);
     }
-    if(!isset($_SESSION['role']))fail('Entre para continuar',401);
+    if(!isset($_SESSION['login']))fail('Entre para continuar',401);
+    $account=one('SELECT * FROM users WHERE login=?',$_SESSION['login']);
+    if(!$account)fail('Entre para continuar',401);
     if($action==='logout'&&$post){session_destroy();out(['ok'=>true]);}
-    $role=$_SESSION['role'];
+    $role=$account['role'];
+    $scope=$account['tenant']===null&&$role==='admin'?null:(int)($account['tenant']??0);
+    if($scope===0)fail('Empresa não configurada',403);
     session_write_close();
 }
+function requireTankScope($id){
+    global $scope;
+    $t=one('SELECT tenant FROM tanks WHERE id=?',$id);
+    if(!$t||($scope!==null&&(int)$t['tenant']!==$scope))fail('Caixa não encontrada',404);
+}
+function selectedTenant(){
+    global $scope,$in;
+    $id=$scope??(int)($in['tenant']??1);
+    if(!one('SELECT id FROM tenants WHERE id=?',$id))fail('Empresa inválida',404);
+    return $id;
+}
+if(!$post&&in_array($action,['context','tenant','user','create'],true))fail('Use POST',405);
+if($action==='tenant'&&($role!=='admin'||$scope!==null))fail('Acesso restrito',403);
+if(in_array($action,['user','create'],true)&&$role!=='admin')fail('Acesso restrito',403);
+if($action==='context'){
+    $tenant=selectedTenant();
+    $tenants=$scope===null?sql('SELECT id,name FROM tenants ORDER BY name')->fetchAll():sql('SELECT id,name FROM tenants WHERE id=?',$scope)->fetchAll();
+    $tanks=sql('SELECT id,name FROM tanks WHERE tenant=? ORDER BY name',$tenant)->fetchAll();
+    out(compact('tenant','tenants','tanks','role')+['platform'=>$scope===null,'login'=>$_SESSION['login']]);
+}
+if($action==='tenant'&&$role==='admin'&&$scope===null){
+    $name=trim($in['name']??'');
+    if(!$name||strlen($name)>100||one('SELECT id FROM tenants WHERE name=?',$name))fail('Nome de empresa inválido ou já utilizado');
+    $token=bin2hex(random_bytes(32));
+    sql('INSERT INTO tenants(name,collector_hash) VALUES(?,?)',$name,hash('sha256',$token));
+    $id=(int)$db->lastInsertId();
+    audit(0,'Empresa criada',['id'=>$id,'nome'=>$name]);
+    out(['id'=>$id,'token'=>$token]);
+}
+if(!in_array($action,['login','logout','context','tenant','user','create','tick','camPoll','camResult','photo'],true))
+    requireTankScope((int)($in['tank']??1));
 if(!in_array($action,['state','photo','regions','tick','csv','history'])&&!$post)fail('Use POST',405);
+if(in_array($action,['camPoll','camResult'],true)&&!$agent)fail('Acesso restrito',403);
 if(str_starts_with($action,'cam'))require __DIR__.'/cameras.php';
 if($action==='photo'){
+    $r=one('SELECT tank FROM readings WHERE id=?',(int)($in['id']??0));
+    if(!$r)fail('Foto indisponível',404);
+    requireTankScope($r['tank']);
     $row=one('SELECT image FROM photos WHERE reading_id=?',(int)($in['id']??0));
     if(!$row)fail('Foto expirada',404);
     header('Content-Type: image/jpeg');echo $row['image'];exit;
 }
 if($action==='user'&&$role==='admin'){
+    $tenant=selectedTenant();
     if(!preg_match('/^[a-zA-Z0-9_.-]{3,50}$/D',$in['login'])||strlen($in['password'])<12||!in_array($in['role'],['admin','tecnico','operador'],true))fail('Confira usuário, perfil e senha de 12 caracteres');
     if(one('SELECT id FROM users WHERE login=?',$in['login']))fail('Login já utilizado');
-    sql('INSERT INTO users(login,secret,role) VALUES(?,?,?)',$in['login'],password_hash($in['password'],PASSWORD_DEFAULT),$in['role']);
+    sql('INSERT INTO users(login,secret,role,tenant) VALUES(?,?,?,?)',$in['login'],password_hash($in['password'],PASSWORD_DEFAULT),$in['role'],$tenant);
     audit(0,'Usuário criado',$in['login']);out(['ok'=>true]);
 }
 if($action==='create'&&$role==='admin'){
+    $tenant=selectedTenant();
     $name=trim($in['name']??'');
-    if(!$name||strlen($name)>100||one('SELECT id FROM tanks WHERE name=?',$name))fail('Nome inválido ou já utilizado');
-    sql('INSERT INTO tanks(name,settings) VALUES(?,?)',$name,json_encode(defaults()));
-    $id=$db->lastInsertId();audit($id,'Cadastro',$name);out(['id'=>$id]);
+    if(!$name||strlen($name)>100||one('SELECT id FROM tanks WHERE tenant=? AND name=?',$tenant,$name))fail('Nome inválido ou já utilizado');
+    $s=defaults();
+    if(!isset($in['height'],$in['diameter'],$in['camera']))fail('Informe altura, diâmetro e câmera');
+    {
+        $height=filter_var($in['height'],FILTER_VALIDATE_FLOAT);
+        $diameter=filter_var($in['diameter']??0,FILTER_VALIDATE_FLOAT);
+        $capacity=filter_var($in['capacity']??0,FILTER_VALIDATE_FLOAT);
+        if(!$height||$height<=0||!$diameter||$diameter<=0||!is_finite($height)||!is_finite($diameter))fail('Informe altura e diâmetro válidos');
+        if(isset($in['capacity'])&&$in['capacity']!==''&&($capacity===false||$capacity<=0))fail('Capacidade inválida');
+        if(!$capacity)$capacity=round(M_PI*$diameter*$diameter*$height*250);
+        if($capacity<=0||!is_finite($capacity))fail('Capacidade inválida');
+        $s['height']=$s['full']=$height;$s['diameter']=$diameter;$s['capacity']=$capacity;
+        $s['points']=[[0.21667,0],[0.87292,$height]];
+    }
+    $camera=cameraSource($in['camera']);
+    $db->beginTransaction();
+    sql('INSERT INTO tanks(tenant,name,settings) VALUES(?,?,?)',$tenant,$name,json_encode($s));
+    $id=(int)$db->lastInsertId();
+    if($camera)sql('INSERT INTO cameras(tank,secret,enabled,rev) VALUES(?,?,0,0)',$id,sealCamera($camera,$id));
+    audit($id,'Cadastro',$name);out(['id'=>$id]);
 }
 if($action==='tick'&&$agent){
-    foreach(sql('SELECT id FROM tanks')->fetchAll() as $x){
+    foreach(sql('SELECT id FROM tanks WHERE (? IS NULL OR tenant=?)',$scope,$scope)->fetchAll() as $x){
         $db->beginTransaction();$id=$x['id'];
         $tank=one('SELECT * FROM tanks WHERE id=? FOR UPDATE',$id);
         evaluate($id,json_decode($tank['settings'],true),recent($id,$tank['version']),time());$db->commit();
@@ -103,7 +171,10 @@ if($action==='review'&&in_array($role,['admin','tecnico'])){
 if($action==='save'&&$role!=='operador'){
     $uid=$in['uid']??'';
     if(!preg_match('/^[a-f0-9]{32}$/D',$uid))fail('Identificador inválido');
-    if($existing=one('SELECT id FROM readings WHERE uid=?',$uid))out(['ok'=>true,'id'=>$existing['id'],'duplicate'=>true]);
+    if($existing=one('SELECT id,tank FROM readings WHERE uid=?',$uid)){
+        if((int)$existing['tank']!==$id)fail('Identificador já utilizado',409);
+        out(['ok'=>true,'id'=>$existing['id'],'duplicate'=>true]);
+    }
     $ts=$agent?(int)($in['ts']??0):$now;
     if($ts<=0||$ts>$now+30)fail('Relógio de captura inválido');
     $source=$agent?'camera':(!empty($in['reference'])?'referencia':'manual');
@@ -179,7 +250,7 @@ if($action==='state'){
     $last=one("SELECT $cols FROM readings r WHERE tank=? AND source<>'referencia' ORDER BY ts DESC,id DESC LIMIT 1",$id);
     $valid=one("SELECT $cols FROM readings r WHERE tank=? AND version=? AND source<>'referencia' AND pct IS NOT NULL ORDER BY ts DESC,id DESC LIMIT 1",$id,$version);
     $alerts=sql('SELECT * FROM alerts WHERE tank=? ORDER BY ended IS NULL DESC,id DESC LIMIT 100',$id)->fetchAll();
-    $tanks=sql("SELECT t.id,t.name,r.pct,r.ts FROM tanks t LEFT JOIN readings r ON r.id=(SELECT id FROM readings WHERE tank=t.id AND source<>'referencia' ORDER BY ts DESC,id DESC LIMIT 1) ORDER BY t.id")->fetchAll();
+    $tanks=sql("SELECT t.id,t.name,r.pct,r.ts FROM tanks t LEFT JOIN readings r ON r.id=(SELECT id FROM readings WHERE tank=t.id AND source<>'referencia' ORDER BY ts DESC,id DESC LIMIT 1) WHERE t.tenant=? ORDER BY t.id",$t['tenant'])->fetchAll();
     $login=$_SESSION['login'];$name=$t['name'];
     out(compact('since','until','login','role','name','tanks','s','version','stale','trend','last','valid','history','refs','alerts','now'));
 }

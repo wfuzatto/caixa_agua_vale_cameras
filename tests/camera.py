@@ -25,7 +25,8 @@ def api(action,**data):
     r.raise_for_status()
     return r.json()
 api('login',login=auth['login'],password=auth['password'])
-tank=api('create',name='CAM QA '+secrets.token_hex(4))['id']
+tank=api('create',name='CAM QA '+secrets.token_hex(4),height=30,diameter=2.52,capacity=150000,
+         camera=dict(ip='192.168.1.20',port=80,protocol='http',path='/snapshot',user='',password=''))['id']
 with tempfile.TemporaryDirectory() as temp:
     config=Path(temp)/'camera.local.json'
     config.write_text(json.dumps(dict(url=url,token=auth['token'],test_loopback=True)))

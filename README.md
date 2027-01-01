@@ -2,6 +2,14 @@
 
 Monitor de reservatórios por câmera fixa com painel em português, histórico em MariaDB/MySQL e análise de imagem local. O perfil inicial representa um reservatório de **150.000 L e 30 m úteis**.
 
+## Empresas e reservatórios
+
+O administrador da plataforma cadastra empresas em **Gestão** e seleciona a empresa no cabeçalho. Cada empresa pode ter várias caixas, usuários e câmeras. Cada caixa tem uma câmera associada. No cadastro da caixa, informe nome, altura, diâmetro, capacidade opcional e dados da câmera. A capacidade é calculada como cilindro quando omitida. O teste de conexão e a prévia são feitos na tela de câmeras antes de ativar a captura.
+
+Administradores de empresa gerenciam somente os dados da própria empresa. Técnicos e operadores também ficam restritos à empresa. O token exibido ao criar uma empresa autoriza apenas o coletor daquela empresa. Configure uma instância do coletor em uma rede com acesso às câmeras de cada empresa. A empresa inicial Vale Água usa o token já configurado em local.php.
+
+Na atualização, faça backup do banco e preserve local.php. Na raiz do projeto, com a configuração local em web/local.php, execute `php migrate-tenants.php --run` antes de publicar a nova pasta web. A migração associa caixas e usuários não administradores existentes à empresa inicial. Administradores existentes sem empresa passam a administrar a plataforma. Novos usuários criados pelo painel pertencem à empresa selecionada. A migração pode ser executada novamente.
+
 ## Operação
 
 1. Entre no painel e escolha a caixa. Em **Fotos e análise**, selecione uma foto. A análise do navegador funciona mesmo sem o coletor.
@@ -19,7 +27,7 @@ Requer PHP 8.1 ou posterior com PDO MySQL, Apache 2.4 e MariaDB ou MySQL. Bootst
 - Na raiz do projeto, execute `php install.php` no terminal. O instalador usa schema.sql e mostra a senha inicial do admin uma vez. É possível definir VALE_ADMIN antes da primeira instalação. Guarde os dados fora da área pública.
 - **XAMPP** — copie só o conteúdo de web, incluindo .htaccess e a configuração local, para a pasta caixa_agua do htdocs. Abra http://localhost/caixa_agua/. O executável usual é C:\xampp\php\php.exe.
 - **Locaweb** — publique apenas o conteúdo de web, configure credenciais específicas do ambiente e HTTPS. Se o plano não oferecer terminal, execute o instalador num banco local novo, exporte a estrutura com os cadastros iniciais e importe no banco do painel de hospedagem. Verifique suporte a .htaccess, PDO MySQL, limite de envio de 3 MB ou mais e cota de banco. Valide que local.php e core.php retornam 403 e que api.php sem sessão retorna 401. Faça backup antes de alterações.
-- Não publique collector, tests, configurações locais, arquivos do Git ou instalador no diretório web. Não compartilhe a senha e o token do coletor. O token é comum às caixas desta instalação. Use uma instalação por organização. Administradores criam caixas e usuários. Técnicos analisam imagens e calibram. Operadores consultam todas as caixas e reconhecem alertas.
+- Não publique collector, tests, configurações locais, arquivos do Git ou instalador no diretório web. Não compartilhe senhas e tokens. O token do coletor é específico da empresa. Administradores de empresa criam caixas e usuários. Técnicos analisam imagens e calibram. Operadores consultam as caixas da própria empresa e reconhecem alertas.
 
 ## Câmeras e captura automática
 

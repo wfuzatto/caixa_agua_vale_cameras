@@ -27,7 +27,10 @@ assert requests.get(endpoint+'photo&id=1').status_code==401
 assert requests.post(endpoint+'save',headers={'X-Collector':'invalid'},json={}).status_code==403
 post('login',user)
 tag=uuid.uuid4().hex[:12]
-tank=post('create',{'name':'QA '+tag})['id']
+def create(name):
+    return post('create',dict(name=name,height=30,diameter=2.52,capacity=150000,
+        camera=dict(ip='192.168.1.20',port=80,protocol='http',path='/snapshot',user='',password='')))['id']
+tank=create('QA '+tag)
 cfg=state()['s']
 post('config',dict(tank=tank,settings=dict(cfg,points=[[.4,20],[.3,30]]),version=1),422)
 post('config',dict(tank=tank,settings=cfg,version=1))
@@ -86,7 +89,7 @@ day=s.get(endpoint+'state',params=dict(tank=tank,since=now-110,until=now-50)).js
 assert len(day['history'])==1
 assert requests.get(endpoint+'tick',headers=token).json()['ok']
 print('Review and date filter OK')
-geo_tank=post('create',{'name':'Geometria '+uuid.uuid4().hex[:8]})['id']
+geo_tank=create('Geometria '+uuid.uuid4().hex[:8])
 refs=[]
 for _ in range(2):
     refs.append(post('save',dict(tank=geo_tank,uid=uuid.uuid4().hex,reference=True,

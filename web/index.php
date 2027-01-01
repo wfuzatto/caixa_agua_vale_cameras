@@ -25,7 +25,7 @@
 </aside>
 <main>
 <header><div><small>RESERVATÓRIOS / <span id="crumb"></span></small><h2 id="title"></h2></div>
-<div class="d-flex gap-2 flex-wrap"><select id="tank" aria-label="Caixa"></select><button id="upload" class="btn btn-primary tech">＋ Analisar foto</button></div></header>
+<div class="d-flex gap-2 flex-wrap"><select id="tenant" aria-label="Empresa"></select><select id="tank" aria-label="Caixa"></select><button id="upload" class="btn btn-primary tech">＋ Analisar foto</button></div></header>
 <div id="notice" hidden></div>
 <section id="home">
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><div id="status"></div><span id="clock"></span></div>
@@ -103,8 +103,25 @@
 <p>Salvar cria uma nova versão. O histórico anterior é preservado e a tendência recomeça.</p>
 <button class="btn btn-primary">Salvar calibração</button></form></section>
 <section id="manage" class="split">
-<form id="create" class="panel"><h5>Nova caixa</h5><label>Nome<input name="name" required maxlength="80"></label><p>A nova caixa usará os parâmetros iniciais. Calibre antes da operação.</p><button class="btn btn-primary">Cadastrar</button></form>
-<form id="user" class="panel"><h5>Novo usuário</h5><label>Login<input name="login" required></label><label>Senha<input name="password" type="password" required minlength="12"></label><label>Perfil<select name="role"><option value="operador">Operador</option><option value="tecnico">Técnico</option><option value="admin">Administrador</option></select></label><button class="btn btn-primary">Criar usuário</button></form></section>
+<form id="create" class="panel"><h5>Nova caixa e câmera</h5>
+<p id="createTenant"></p>
+<label>Nome da caixa<input name="name" required maxlength="80"></label>
+<div class="row gx-3"><label class="col-sm-6">Altura (m)<input name="height" type="number" min="0.01" step="any" required></label>
+<label class="col-sm-6">Diâmetro / largura (m)<input name="diameter" type="number" min="0.01" step="any" required></label></div>
+<label>Capacidade (L) · opcional<input name="capacity" type="number" min="1" step="any" placeholder="Calcular pelo cilindro"></label>
+<h5>Câmera associada</h5>
+<div class="row gx-3">
+<label class="col-8">IP da câmera<input name="camIp" required placeholder="192.168.1.100"></label>
+<label class="col-4">Porta<input name="camPort" type="number" min="1" max="65535" value="80" required></label>
+<label class="col-12">Protocolo<select name="camProtocol"><option value="http">HTTP</option><option value="https">HTTPS</option><option value="rtsp">RTSP</option></select></label>
+<label class="col-12">Caminho<input name="camPath" value="/ISAPI/Streaming/channels/101/picture" required></label>
+<label class="col-sm-6">Usuário<input name="camUser" autocomplete="off"></label>
+<label class="col-sm-6">Senha<input name="camPassword" type="password" autocomplete="new-password"></label>
+</div>
+<p>Após cadastrar, teste a conexão em Câmeras para ativar a captura. Calibre a superfície antes de medir.</p>
+<button class="btn btn-primary">Cadastrar caixa e câmera</button></form>
+<form id="user" class="panel"><h5>Novo usuário</h5><label>Login<input name="login" required></label><label>Senha<input name="password" type="password" required minlength="12"></label><label>Perfil<select name="role"><option value="operador">Operador</option><option value="tecnico">Técnico</option><option value="admin">Administrador</option></select></label><button class="btn btn-primary">Criar usuário</button></form>
+<form id="newTenant" class="panel" hidden><h5>Nova empresa</h5><label>Nome da empresa<input name="name" required maxlength="100"></label><button class="btn btn-primary">Cadastrar empresa</button><div id="tenantToken" hidden><p>Token do coletor. Guarde agora em local seguro.</p><input id="tokenValue" readonly><button type="button" id="hideToken" class="link">Ocultar</button></div></form></section>
 <footer>Vale Água · Medições ópticas estimadas <span id="version"></span></footer>
 </main></div>
 <dialog id="detail"><h5>Inspeção da captura <button class="link" onclick="this.closest('dialog').close()">Fechar ×</button></h5><div id="comparison"></div><p id="summary"></p><form id="review" hidden><div class="d-flex align-items-end flex-wrap gap-2"><label>Altura aferida (m)<input name="height" type="number" step="0.001" min="0" required></label><label>Motivo da revisão<input name="note" required maxlength="100"></label><button class="btn btn-primary mb-3">Registrar revisão</button></div></form></dialog>

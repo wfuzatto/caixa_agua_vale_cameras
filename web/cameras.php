@@ -4,36 +4,19 @@ if(!isset($role,$db,$action))exit;
 if(!$post || !in_array($role,['admin','coletor'],true))fail('Acesso restrito',403);
 if(empty($_SERVER['HTTPS'])&&!in_array($_SERVER['REMOTE_ADDR'],['127.0.0.1','::1'],true))
     fail('Use HTTPS ou abra o painel em localhost para configurar câmeras.',403);
-function cameraKey(){
-    global $c;
-    if(strlen($c['token'])<32)fail('Configure o token do coletor',503);
-    return hash_hkdf('sha256',$c['token'],32,'vale-camera-v1');
-}
-function sealCamera($source,$tank){
-    $iv=random_bytes(12);
-    $cipher=openssl_encrypt(json_encode($source,JSON_THROW_ON_ERROR),'aes-256-gcm',cameraKey(),OPENSSL_RAW_DATA,$iv,$tag,(string)$tank);
-    if($cipher===false)fail('Falha ao proteger a câmera',500);
-    return base64_encode($iv.$tag.$cipher);
-}
-function openCamera($raw,$tank){
-    $b=base64_decode($raw,true);
-    $json=openssl_decrypt(substr($b,28),'aes-256-gcm',cameraKey(),OPENSSL_RAW_DATA,substr($b,0,12),substr($b,12,16),(string)$tank);
-    if($json===false)fail('Verifique a chave do coletor',503);
-    return json_decode($json,true);
-}
 $now=time();
 $db->beginTransaction();
 sql('DELETE FROM camera_tests WHERE expires<?',$now);
 if($agent&&$action==='camPoll'){
-    sql('INSERT INTO camera_worker(id,seen) VALUES(1,?) ON DUPLICATE KEY UPDATE seen=VALUES(seen)',$now);
-    $job=one("SELECT * FROM camera_tests WHERE status='pending' AND expires>? ORDER BY expires LIMIT 1 FOR UPDATE",$now);
+    sql('INSERT INTO tenant_workers(tenant,seen) VALUES(?,?) ON DUPLICATE KEY UPDATE seen=VALUES(seen)',$scope??0,$now);
+    $job=one("SELECT j.* FROM camera_tests j JOIN tanks t ON t.id=j.tank WHERE j.status='pending' AND j.expires>? AND (? IS NULL OR t.tenant=?) ORDER BY j.expires LIMIT 1 FOR UPDATE",$now,$scope,$scope);
     $test=null;
     if($job){
         sql("UPDATE camera_tests SET status='running' WHERE ticket=?",$job['ticket']);
         $test=['ticket'=>$job['ticket'],'camera'=>openCamera($job['secret'],$job['tank'])];
     }
     $active=[];
-    foreach(sql('SELECT c.*,t.settings FROM cameras c JOIN tanks t ON t.id=c.tank WHERE c.enabled=1')->fetchAll() as $row){
+    foreach(sql('SELECT c.*,t.settings FROM cameras c JOIN tanks t ON t.id=c.tank WHERE c.enabled=1 AND (? IS NULL OR t.tenant=?)',$scope,$scope)->fetchAll() as $row){
         $item=['tank'=>$row['tank'],'rev'=>$row['rev'],'interval'=>json_decode($row['settings'],true)['interval']];
         if(($in['known'][$row['tank']]??null)!=$row['rev'])$item['camera']=openCamera($row['secret'],$row['tank']);
         $active[]=$item;
@@ -41,6 +24,8 @@ if($agent&&$action==='camPoll'){
     out(compact('active','test'));
 }
 if($agent&&$action==='camResult'){
+    $job=one('SELECT j.ticket,t.tenant FROM camera_tests j JOIN tanks t ON t.id=j.tank WHERE j.ticket=?',$in['ticket']??'');
+    if(!$job||($scope!==null&&(int)$job['tenant']!==$scope))fail('Teste não encontrado',404);
     $pic=base64_decode($in['image']??'',true);
     $info=$pic?@getimagesizefromstring($pic):false;
     $ok=$info&&$info[2]===IMAGETYPE_JPEG&&strlen($pic)<1800000;
@@ -63,7 +48,8 @@ $current=one('SELECT * FROM cameras WHERE tank=?',$id);
 $rev=(int)($current['rev']??0);
 $old=$current?openCamera($current['secret'],$id):null;
 $owner=hash('sha256',session_id());
-$online=(one('SELECT seen FROM camera_worker WHERE id=1')['seen']??0)>$now-15;
+$tankTenant=(int)one('SELECT tenant FROM tanks WHERE id=?',$id)['tenant'];
+$online=(one('SELECT seen FROM tenant_workers WHERE tenant=?',$tankTenant)['seen']??0)>$now-15;
 if($action==='camInfo'){
     $saved=!empty($old['password']);
     unset($old['password']);
@@ -95,7 +81,7 @@ if($action==='camTest'){
     out(compact('ticket'));
 }
 if($action==='camToggle'){
-    if(!$current||$rev!==($in['rev']??null))fail('Atualize o cadastro antes de alterar a captura.');
+    if(!$current||$rev===0||$rev!==($in['rev']??null))fail('Teste e salve a câmera antes de alterar a captura.');
     sql('UPDATE cameras SET enabled=1-enabled,rev=rev+1 WHERE tank=?',$id);
     audit($id,'Captura automática alterada',['ativa'=>!$current['enabled']]);out(['ok'=>true]);
 }

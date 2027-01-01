@@ -23,6 +23,8 @@ O perfil fornecido foi exercitado no Windows com XAMPP, PHP 8.2, MariaDB 10.4, C
 
 ## Câmeras e escala
 
+Para verificar empresas e isolamento, execute `python tests/tenants.py URL acesso.local.json pasta-de-fotos` em uma instalação isolada com sufixo _qa. Com Chrome e Playwright, execute `node tests/tenants.cjs URL acesso.local.json`. Os testes criam empresas, usuários e caixas de teste e verificam a separação de fotos, configurações e coletores.
+
 Execute python tests/camera.py http://127.0.0.1/caixa_agua_qa/ acesso.local.json pasta-de-fotos com Playwright, Chrome e dependências do coletor, numa base de testes isolada sem coletor em execução. O roteiro inicia uma câmera HTTP simulada autenticada com a imagem middle.png, valida falha de senha, prévia sem leitura, armazenamento da referência, ativação, captura automática, pausa, edição, escala e layout móvel. Loopback para a câmera simulada só é habilitado no coletor de testes com URL _qa/ e test_loopback explícito.
 
 A suíte de cálculos verifica 0%, 50%, 100%, saturação e preservação do volume com tabela não linear. A suíte de navegador também aplica duas fotos ao formulário sem sobrescrever a calibração do banco.
