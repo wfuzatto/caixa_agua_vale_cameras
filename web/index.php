@@ -97,10 +97,12 @@
 <div class="split"><label>Referência de 0%<select id="lowPic"></select><canvas class="boundaryCanvas" id="lowImg" hidden></canvas></label>
 <label>Referência de 100%<select id="highPic"></select><canvas class="boundaryCanvas" id="highImg" hidden></canvas></label></div>
 <button type="button" id="applyPics" class="btn btn-outline-primary">Aplicar elipses à curva</button></details>
-<h5>Curva de calibração</h5><p>Informe um par por linha, com ponto decimal e espaço entre os números. Use o índice extraído em Fotos e análise e a altura medida em campo. Ordene do menor para o maior.</p>
-<div class="fields"><label>Índice e altura (m)<textarea name="points" required></textarea></label>
-<label>Altura (m) e litros · opcional<textarea name="table" placeholder="0 0&#10;30 150000"></textarea></label>
-<label>Abertura e fechamento (%) · A e B<textarea name="limits" required></textarea></label></div>
+<details class="mb-4"><summary>Ajustes avançados de cálculo e alertas</summary>
+<p class="mt-2">Os campos abaixo são preenchidos pela configuração e pelas fotos de referência. Mantenha os valores atuais se estiver usando uma caixa cilíndrica com diâmetro constante e os limites de alerta existentes.</p>
+<div class="fields"><label>Índice óptico e altura (m)<textarea name="points" required></textarea><small>O índice é a largura da água na imagem. Aplicar as fotos de 0% e 100% preenche estes pontos automaticamente.</small></label>
+<label>Altura (m) e volume (L) · opcional<textarea name="table" placeholder="0 0&#10;30 150000"></textarea><small>Use uma tabela apenas se o volume variar de forma diferente da proporção da altura. Em branco, o cálculo usa a capacidade total.</small></label>
+<label>Limites de alerta das entradas A e B (%)<textarea name="limits" required></textarea><small>Uma linha por entrada. Em 25 98, o sistema verifica abertura até 25% e fechamento a partir de 98%. Ajuste conforme as boias reais.</small></label></div>
+<p>Nos campos de texto, use dois números separados por espaço em cada linha. Para decimais, use ponto.</p></details>
 <h5>Áreas de detecção das entradas</h5>
 <p>Selecione uma referência e desenhe um retângulo sobre cada jato próximo da saída. Os retângulos acompanham o diâmetro aparente. Sem marcação, o sistema analisa a região geral de impacto em amarelo. Delimite cada jato próximo ao cano e valide também com as saídas fechadas.</p>
 <div class="d-flex flex-wrap gap-2 mb-3"><select id="pick" aria-label="Referência"></select><select id="which" aria-label="Entrada"><option value="0">Entrada A</option><option value="1">Entrada B</option></select>
