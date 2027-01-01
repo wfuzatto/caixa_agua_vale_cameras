@@ -71,10 +71,14 @@ $db->beginTransaction();
 $t=one('SELECT * FROM tanks WHERE id=? FOR UPDATE',$id);
 if(!$t)fail('Caixa não encontrada',404);
 $s=json_decode($t['settings'],true);$version=$t['version'];$now=time();
-if($action==='regions')out(['regions'=>$s['regions'],'version'=>$version]);
+if($action==='regions')out(['regions'=>$s['regions'],'geometry'=>$s['geometry']??[],'version'=>$version]);
 if($action==='config'&&in_array($role,['admin','tecnico'])){
     if(($in['version']??0)!=$version)fail('Configuração alterada, recarregue',409);
     $next=settings($in['settings']??null);
+    foreach($next['geometryRefs'] as $rid){
+        if(!one("SELECT r.id FROM readings r JOIN photos p ON p.reading_id=r.id WHERE r.id=? AND r.tank=? AND r.source='referencia'",$rid,$id))
+            fail('Foto de calibração indisponível');
+    }
     audit($id,'Calibração v'.$version,['antes'=>$s,'depois'=>$next]);
     sql('UPDATE tanks SET version=version+1,settings=? WHERE id=?',json_encode($next),$id);
     out(['ok'=>true]);
@@ -107,7 +111,7 @@ if($action==='save'&&$role!=='operador'){
     if(!is_array($v)||!array_key_exists('size',$v)||count($v['jets']??[])!==2||strlen(json_encode($v))>1000)fail('Análise inválida');
     foreach([$v['flow']??null,...$v['jets']] as $b)if($b!==null&&!is_bool($b))fail('Estado inválido');
     if(!array_is_list($v['jets'])||!array_key_exists('flow',$v)||!is_string($v['reason']??'')||strlen($v['reason']??'')>155)fail('Campos inválidos');
-    $v=array_intersect_key($v,array_flip(['size','cx','cy','top','bottom','reason','jets','flow','regions']));
+    $v=array_intersect_key($v,array_flip(['size','cx','cy','top','bottom','reason','jets','flow','regions','quality','algorithm']));
     if(isset($v['regions'])){
         if(!is_array($v['regions'])||count($v['regions'])>2)fail('Regiões inválidas');
         foreach($v['regions'] as $box){
@@ -130,6 +134,9 @@ if($action==='save'&&$role!=='operador'){
         }
         $last=sql("SELECT digest FROM readings WHERE tank=? AND source='camera' AND ts<? ORDER BY ts DESC LIMIT 2",$id,$ts)->fetchAll(PDO::FETCH_COLUMN);
         if($last===[$digest,$digest])$v=['size'=>null,'flow'=>null,'jets'=>[null,null],'reason'=>'Imagem congelada'];
+    }
+    if($source!=='referencia'&&($v['algorithm']??0)===2&&empty($s['geometry'])){
+        $v['size']=null;$v['reason']='Marque as elipses de 0% e 100% na calibração';
     }
     [$h,$l,$p,$why]=$v['size']===null?[null,null,null,$v['reason']??'Inconclusivo']:measure($v['size'],$s);
     sql('INSERT INTO readings(uid,tank,ts,received,version,source,vision,height,liters,pct,reason,digest) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',

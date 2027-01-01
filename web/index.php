@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
 <link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/vision.js"></script><script defer src="assets/app.js"></script><script defer src="assets/calibrate.js"></script><script defer src="assets/camera.js"></script>
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js"></script><script defer src="assets/app.js"></script><script defer src="assets/calibrate.js"></script><script defer src="assets/camera.js"></script><script defer src="assets/geometry.js"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -81,16 +81,16 @@
 </div></section>
 <section id="settings" class="panel"><form id="config">
 <h5>Geometria e limites</h5><div class="fields" id="inputs"></div>
-<h5>Escala de nível</h5>
+<button type="button" id="calcCapacity" class="link mb-3">Calcular capacidade pelo diâmetro e altura</button><h5>Escala de nível</h5>
 <p>Defina as alturas a partir do fundo. O percentual e os alertas seguem esta faixa. Os litros e a coluna de água continuam em valores físicos.</p>
 <div class="row"><label class="col-sm-6">0% · nível vazio (m)<input type="number" name="zero" min="0" step="any" required></label>
 <label class="col-sm-6">100% · nível cheio (m)<input type="number" name="full" min="0" step="any" required></label></div>
 <p id="midLevel" class="pill"></p>
 <details class="mb-4"><summary>Calibrar os extremos com duas fotos</summary>
-<p class="mt-2">Selecione fotos feitas exatamente nos níveis acima. Aplicar substitui a curva de imagem por dois pontos. Confira e salve a calibração abaixo.</p>
-<div class="split"><label>Referência de 0%<select id="lowPic"></select><img class="w-100 mt-2 rounded" style="height:180px;object-fit:contain" id="lowImg" hidden alt="Nível mínimo"></label>
-<label>Referência de 100%<select id="highPic"></select><img class="w-100 mt-2 rounded" style="height:180px;object-fit:contain" id="highImg" hidden alt="Nível máximo"></label></div>
-<button type="button" id="applyPics" class="btn btn-outline-primary">Aplicar fotos à curva</button></details>
+<p class="mt-2">Selecione as fotos dos extremos. Em cada foto, arraste de um canto ao outro do retângulo que envolve a superfície da água. Marque a borda em contato com a parede.</p>
+<div class="split"><label>Referência de 0%<select id="lowPic"></select><canvas class="boundaryCanvas" id="lowImg" hidden></canvas></label>
+<label>Referência de 100%<select id="highPic"></select><canvas class="boundaryCanvas" id="highImg" hidden></canvas></label></div>
+<button type="button" id="applyPics" class="btn btn-outline-primary">Aplicar elipses à curva</button></details>
 <h5>Curva de calibração</h5><p>Informe um par por linha, com ponto decimal e espaço entre os números. Use o índice extraído em Fotos e análise e a altura medida em campo. Ordene do menor para o maior.</p>
 <div class="fields"><label>Índice e altura (m)<textarea name="points" required></textarea></label>
 <label>Altura (m) e litros · opcional<textarea name="table" placeholder="0 0&#10;30 150000"></textarea></label>

@@ -1,0 +1,7 @@
+{
+  "name": "vale-agua",
+  "private": true,
+  "version": "2.0.0",
+  "scripts": {"build": "node scripts/build.cjs", "postinstall": "node scripts/build.cjs"},
+  "dependencies": {"@techstark/opencv-js": "5.0.0-release.1"}
+}

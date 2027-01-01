@@ -6,14 +6,14 @@ Monitor de reservatórios por câmera fixa com painel em português, histórico 
 
 1. Entre no painel e escolha a caixa. Em **Fotos e análise**, selecione uma foto. A análise do navegador funciona mesmo sem o coletor.
 2. Deixe marcada a opção **Guardar como referência** nas imagens de calibração. Desmarque apenas para registrar uma medição operacional atual. A hora de uma importação manual é a hora da inclusão.
-3. Em **Calibração**, registre os pares de índice óptico e altura real. Use sempre o mesmo zoom, orientação, resolução relativa e posição. Cadastre no mínimo duas referências e prefira cinco ou mais alturas medidas, incluindo pontos intermediários. Use tabela altura × litros para tanque com seção variável. O volume nominal informado prevalece sobre o diâmetro, que serve para conferência.
+3. Em **Calibração**, informe a altura e o diâmetro. Em **Calibrar os extremos com duas fotos**, selecione as fotos de 0% e 100% e arraste um retângulo ao redor da superfície de cada uma. A elipse verde representa a marcação. Aplique as elipses e salve a calibração. Use a mesma posição, zoom e enquadramento nas capturas. O botão de capacidade calcula os litros para um cilindro de diâmetro constante.
 4. Selecione uma referência e desenhe primeiro a área A, depois B. Escolha trechos dos jatos antes da espuma, com água ao fundo. Verifique imagens com cada saída aberta e fechada em diferentes níveis. Sem áreas cadastradas o sistema só informa indício geral.
 5. Para corrigir uma leitura da versão atual, clique na foto ou em **Detalhes** no histórico. Registre altura e justificativa. O banco mantém a leitura anterior na auditoria. Mudanças de calibração criam outra versão e preservam o histórico.
 6. Em **Histórico**, clique no gráfico, filtre o período, compare dias ou exporte o histórico operacional completo em CSV UTC. As telas usam o horário do navegador. Em **Alertas**, reconhecer uma ocorrência registra o responsável. A recuperação das condições encerra o evento.
 
 ## Instalação nova
 
-Requer PHP 8.1 ou posterior com PDO MySQL, Apache 2.4 e MariaDB ou MySQL. Bootstrap e Chart.js vêm no pacote. O navegador processa a foto via Canvas e JavaScript. PHP recebe a imagem JPEG compactada e os índices, valida os campos e calcula as grandezas. Use apenas operadores de confiança. O servidor não atesta a origem física de uma imagem.
+Requer PHP 8.1 ou posterior com PDO MySQL, Apache 2.4 e MariaDB ou MySQL. Bootstrap e Chart.js vêm no pacote. Antes de copiar o projeto do Git, execute `npm ci` na raiz com Node.js 20+ para preparar web/assets/opencv.js. O arquivo gerado deve acompanhar a pasta web e o coletor. O navegador processa a foto com OpenCV.js. PHP recebe a imagem JPEG compactada e os índices, valida os campos e calcula as grandezas. Use apenas operadores de confiança. O servidor não atesta a origem física de uma imagem.
 
 - Crie um banco UTF-8 e usuário exclusivo com acesso a esse banco. Copie **config.example.php** para **web/local.php** e preencha os dados e um token aleatório de 64 caracteres. Para gerar o token, use `php -r "echo bin2hex(random_bytes(32));"`.
 - Na raiz do projeto, execute `php install.php` no terminal. O instalador usa schema.sql e mostra a senha inicial do admin uma vez. É possível definir VALE_ADMIN antes da primeira instalação. Guarde os dados fora da área pública.
@@ -25,7 +25,7 @@ Requer PHP 8.1 ou posterior com PDO MySQL, Apache 2.4 e MariaDB ou MySQL. Bootst
 
 Atualização de uma instalação existente — faça backup, preserve web/local.php, aplique schema.sql no mesmo banco (as tabelas usam CREATE TABLE IF NOT EXISTS), atualize a pasta web e instale o coletor atualizado. O painel usa PHP com OpenSSL. Não substitua o token ao atualizar, pois ele também protege as credenciais salvas. Guarde cópia segura dele fora do banco.
 
-No computador da rede das câmeras, use Node.js 20+ e Python 3.10+. Copie collector/example.json para collector/camera.local.json uma vez, ajustando apenas url e token. No modo painel, a origem, a caixa e o intervalo vêm do cadastro web.
+No computador da rede das câmeras, use Node.js 20+ e Python 3.10+. Execute npm ci na raiz do projeto para preparar OpenCV.js. Copie collector/example.json para collector/camera.local.json uma vez, ajustando apenas url e token. No modo painel, a origem, a caixa e o intervalo vêm do cadastro web.
 
     python -m pip install -r collector/requirements.txt
     python collector/panel.py collector/camera.local.json
@@ -49,7 +49,9 @@ O painel, a inspeção de fotos e a prévia da câmera mostram as regiões anali
 
 ## Método e limites
 
-O detector busca a largura aparente da água azulada sobre parede verde ou marrom. Estima a região contínua em linhas horizontais e agrega as maiores larguras com mediana. A elipse é uma aproximação visual. O índice é a razão entre largura aparente e largura da imagem. A transformação interpola a altura pelo inverso do índice entre pontos vizinhos, hipótese de perspectiva para câmera fixa e seção circular. Tolera três pixels de diferença nos extremos da escala normalizada de 480 pixels. Fora da faixa, a leitura fica inconclusiva.
+O detector usa tons de cinza, CLAHE, Canny, elipses e diferenças de textura. A cor serve apenas para classificar a imagem como diurna ou monocromática. Uma imagem monocromática pode ser analisável. A geometria marcada nos extremos orienta a busca da superfície entre as duas referências. O índice representa a largura projetada da elipse dividida pela largura da foto. A conversão de altura usa a interpolação pelo inverso do índice, como aproximação de perspectiva para câmera fixa e caixa cilíndrica. A altura física precisa das referências medidas. Sem as duas elipses, a leitura operacional fica indisponível. A análise sem calibração oferece apenas uma sugestão provisória.
+
+Os detalhes da foto exibem modo, contraste, geometria e textura. Imagens uniformes ou com pouca borda recebem motivos próprios. O fluxo é estimado por diferenças temporais nas áreas delimitadas. Reflexos, vibração e água parada podem confundir a classificação. Valide cada entrada com sequências reais abertas e fechadas.
 
 A referência chamada vazia mostra água residual e foi adotada como zero útil. A cheia representa o limite operacional. Os dois extremos fornecidos são calibração, sem validação independente da precisão. A estimativa intermediária não comprova altura real. Mudança de câmera, luz, reflexo, espuma, obstruções, água com outra cor ou geometria diferente exigem nova validação. Não há rede neural treinada. Um jato visível é evidência visual de fluxo, sem comprovar posição mecânica ou vazão. Não use como única proteção contra transbordamento ou falta de água.
 

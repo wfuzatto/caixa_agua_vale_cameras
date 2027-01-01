@@ -82,6 +82,7 @@ function inspect(r){
  reviewId=r.id
  $('review').hidden=state.role==='operador'||r.version!==state.version
  $('review').reset()
+ if(r.vision.quality){const q=r.vision.quality;$('summary').textContent+=' · '+q.mode+' · Geometria '+fmt(100*q.geometry,0)+'% · Textura '+fmt(100*q.texture,0)+'% · Contraste '+fmt(q.contrast,1)+' · Foco '+fmt(q.focus,1)}
  if(r.vision.reviewed)$('summary').textContent+=' · Revisada'
  $('detail').showModal()
 }
@@ -95,9 +96,10 @@ function render(){
  document.querySelectorAll('.admin').forEach(e=>e.hidden=role!=='admin')
  $('count').textContent=alerts.filter(a=>!a.ended).length||''
  const sample=!last&&refs.length
- const r=last||refs[0],v=r?.vision
+ const r=last||refs.find(x=>x.vision?.size)||refs[0],v=r?.vision
  const warnings=[]
  if(sample&&page!=='camera')warnings.push('Foto de referência. Nenhuma captura operacional.')
+ if(page!=='camera'&&!s.geometry?.length)warnings.push('Calibre as elipses de 0% e 100% para novas leituras.')
  if(page!=='camera'&&s.points.length===2)warnings.push('Estimativa provisória com dois pontos.')
  if(page!=='camera'&&last&&last.version!==version)warnings.push('Última captura da versão anterior.')
  if(page!=='camera'&&last&&last.reason)warnings.push(last.reason+(valid?' • Último nível válido '+fmt(valid.pct,1)+'% em '+date(valid.ts):''))

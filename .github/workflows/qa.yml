@@ -26,11 +26,12 @@ jobs:
           python-version: "3.12"
       - name: Dependências e análise estática
         run: |
+          npm ci --no-audit --no-fund
           python -m pip install -r collector/requirements.txt
           php -m | grep pdo_mysql
           find . -name '*.php' -exec php -l {} \; | tee /tmp/lint
           ! grep -q 'Errors parsing' /tmp/lint
-          for f in web/assets/{app,vision,calibrate,camera}.js collector/analyze.cjs; do node --check "$f"; done
+          for f in web/assets/{app,vision,calibrate,camera,geometry}.js collector/analyze.cjs; do node --check "$f"; done
           php tests/math.php
           python tests/vision.py
       - name: Smoke e integração do coletor

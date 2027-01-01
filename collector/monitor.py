@@ -9,13 +9,20 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent
 
-def analyze(pic, regions=None):
+def analyze(pic, regions=None, geometry=None):
     h,w=pic.shape[:2]
     h=round(480*h/w)
     small=cv2.resize(pic,(480,h),interpolation=cv2.INTER_AREA)
     data=cv2.cvtColor(small,cv2.COLOR_BGR2RGB).tobytes()
-    cmd=['node',str(ROOT/'analyze.cjs'),json.dumps([480,h,regions or []])]
+    cmd=['node',str(ROOT/'analyze.cjs'),json.dumps([480,h,regions or [],1,geometry or []])]
     return json.loads(subprocess.check_output(cmd,input=data,timeout=15))
+
+def analyze_sequence(frames,regions,geometry):
+    h,w=frames[0].shape[:2]
+    height=round(480*h/w)
+    data=b''.join(cv2.cvtColor(cv2.resize(pic,(480,height),interpolation=cv2.INTER_AREA),cv2.COLOR_BGR2RGB).tobytes() for pic in frames)
+    cmd=['node',str(ROOT/'analyze.cjs'),json.dumps([480,height,regions,len(frames),geometry])]
+    return json.loads(subprocess.check_output(cmd,input=data,timeout=30))
 
 def encode(pic):
     h,w=pic.shape[:2]
@@ -41,17 +48,9 @@ def collect(cfg,regions,reader=capture):
         if i: time.sleep(1)
         pic=reader(cfg['source'])
         if pic is None: raise ValueError('Imagem ausente')
-        frames.append((analyze(pic,regions),pic))
-    valid=sorted((f for f in frames if f[0]['size']),key=lambda f:f[0]['size'])
-    v,pic=(valid or frames)[len(valid)//2]
-    if len(valid)<2 or valid[-1][0]['size']-valid[0][0]['size']>.045:
-        v=dict(size=None,reason='Sequência inconsistente',jets=[None,None],flow=None)
-    else:
-        def vote(values):
-            for state in [True,False]:
-                if values.count(state)>=2:return state
-        v['flow']=vote([a['flow'] for a,_ in valid])
-        v['jets']=[vote([a['jets'][i] for a,_ in valid]) for i in range(2)]
+        frames.append(pic)
+    pic=frames[1]
+    v=analyze_sequence(frames,regions,cfg.get('geometry',[]))
     return dict(uid=uuid.uuid4().hex,tank=cfg['tank'],ts=start,vision=v,image=encode(pic))
 
 def run(cfg,once=False,reader=capture):
@@ -65,6 +64,7 @@ def run(cfg,once=False,reader=capture):
     headers={'X-Collector':cfg['token']}
     regions=cfg.get('regions',[])
     version=None
+    geometry=[]
     while True:
         t=time.monotonic()
         try:
@@ -72,10 +72,11 @@ def run(cfg,once=False,reader=capture):
             r.raise_for_status()
             regions=r.json()['regions']
             version=r.json()['version']
+            geometry=r.json().get('geometry',[])
         except requests.RequestException: pass
         failed=False
         try:
-            record=collect(cfg,regions,reader)
+            record=collect(dict(cfg,geometry=geometry),regions,reader)
             if version is not None: record['version']=version
             if 'camera_rev' in cfg:record['camera_rev']=cfg['camera_rev']
             path=queue/(str(record['ts'])+'-'+record['uid']+'.tmp')

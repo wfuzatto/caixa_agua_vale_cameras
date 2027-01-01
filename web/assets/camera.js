@@ -76,7 +76,7 @@ cam.onsubmit=async e=>{
    const rgba=ctx.getImageData(0,0,canvas.width,canvas.height).data
    const rgb=new Uint8Array(canvas.width*canvas.height*3)
    for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]}
-   const vision=inspectTank(rgb,canvas.width,canvas.height,state.s.regions)
+   const vision=await inspectTank(rgb,canvas.width,canvas.height,state.s.regions,state.s.geometry||[])
    $('camView').innerHTML=frame({photo:1,src:img.src,vision})
    $('camView').querySelector('.frame').style.height='100%'
    $('bridge').textContent='● Coletor online';$('bridge').className='text-success'
@@ -110,32 +110,8 @@ $('camRef').onclick=async()=>{
  dt.items.add(new File([f],'camera.jpg',{type:'image/jpeg'}))
  clearPhoto();$('file').files=dt.files
  await $('file').onchange()
- if(!pending||!pending.vision.size)return notify('Não foi possível identificar a água nesta foto.')
+ if(!pending)return notify('Não foi possível preparar a foto.')
  await api('save',{...pending,reference:true})
  clearPhoto();await refresh();$('camRef').hidden=true
  notify('Referência salva. Disponível em Calibração.')
-}
-function setupLevels(){
- const form=$('config').elements
- function midpoint(){
-  const a=Number(form.zero.value),b=Number(form.full.value)
-  $('midLevel').textContent=a<b&&b<=Number(form.height.value)?'50% corresponde a '+fmt((a+b)/2,2)+' m':'Confira os limites da escala'
- }
- form.zero.oninput=form.full.oninput=form.height.oninput=midpoint
- midpoint()
- for(const side of ['low','high']){
-  const select=$(side+'Pic'),img=$(side+'Img')
-  const options=state.refs.filter(r=>r.vision.size).map(r=>new Option(date(r.ts)+' · '+fmt(r.vision.size,5),r.id))
-  select.replaceChildren(new Option('Escolher foto…',''),...options)
-  img.hidden=true
-  select.onchange=()=>{img.hidden=!select.value;if(select.value)img.src=photo(select.value)}
- }
- $('applyPics').onclick=()=>{
-  const [a,b]=['low','high'].map(side=>state.refs.find(r=>String(r.id)===$(side+'Pic').value)?.vision.size)
-  const low=Number(form.zero.value),high=Number(form.full.value)
-  if(!(a>0&&b>a+.012502))return notify('Escolha a foto de menor nível primeiro e use imagens com níveis distintos.')
-  if(!(low<high&&high<=Number(form.height.value)))return notify('Confira as alturas de 0% e 100%.')
-  form.points.value=a+' '+low+'\n'+b+' '+high
-  notify('Curva preparada. Clique em Salvar calibração para confirmar.')
- }
 }

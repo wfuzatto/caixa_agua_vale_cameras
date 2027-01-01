@@ -35,6 +35,7 @@ post('config',dict(tank=tank,settings=cfg,version=1),409)
 print('Auth/config OK')
 pic=m.cv2.imread(str(Path(photos)/'middle.png'))
 v=m.analyze(pic)
+v=dict(size=.5,cx=.48,cy=.65,top=.4,bottom=.9,flow=True,jets=[True,None])  # Dados sintéticos para testar a API.
 now=int(time.time())-12
 def send(i,size,freeze=False,jets=None):
     frame=pic.copy()
@@ -75,7 +76,7 @@ with tempfile.TemporaryDirectory() as temp:
     config['token']=token['X-Collector']
     assert m.run(config,True)==0
     assert not list((m.ROOT/'queue'/str(tank)).glob('*.json'))
-    assert state()['last']['pct'] is not None
+    assert state()['last']['pct'] is None  # A caixa de QA ainda não tem elipses calibradas.
 print('Camera, queue and retry OK')
 rid=state()['last']['id']
 post('review',dict(tank=tank,id=rid,height=12,note='Aferição QA'))
@@ -85,6 +86,16 @@ day=s.get(endpoint+'state',params=dict(tank=tank,since=now-110,until=now-50)).js
 assert len(day['history'])==1
 assert requests.get(endpoint+'tick',headers=token).json()['ok']
 print('Review and date filter OK')
+geo_tank=post('create',{'name':'Geometria '+uuid.uuid4().hex[:8]})['id']
+refs=[]
+for _ in range(2):
+    refs.append(post('save',dict(tank=geo_tank,uid=uuid.uuid4().hex,reference=True,
+        vision=v,image=m.encode(pic)))['id'])
+geo_cfg=s.get(endpoint+'state',params={'tank':geo_tank}).json()['s']
+geo_cfg.update(geometry=[[.5,.74,.22,.11,[.05,.1,.04,.5]],[.5,.50,.84,.42,[.1,.15,.05,.7]]],geometryRefs=[int(r) for r in refs])
+post('config',dict(tank=geo_tank,settings=geo_cfg,version=1))
+post('config',dict(tank=geo_tank,settings=dict(geo_cfg,geometryRefs=[refs[0],99999999]),version=2),422)
+print('Geometria e referências OK')
 operator=dict(login='qa'+tag,password=uuid.uuid4().hex)
 post('user',dict(**operator,role='operador'))
 post('logout',{})

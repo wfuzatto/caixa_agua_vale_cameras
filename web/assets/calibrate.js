@@ -1,5 +1,5 @@
 'use strict'
-let pending,regions=[],selected,img,startPoint
+let pending,regions=[],geometry=[],geometryRefs=[],selected,img,startPoint
 function clearPhoto(){
  pending=null;$('analysis').hidden=true;$('file').value='';$('ref').checked=true
 }
@@ -21,13 +21,13 @@ $('file').onchange=async()=>{
  const rgba=ctx.getImageData(0,0,480,canvas.height).data
  const rgb=new Uint8Array(480*canvas.height*3)
  for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]}
- const vision=inspectTank(rgb,480,canvas.height,state.s.regions)
+ const vision=await inspectTank(rgb,480,canvas.height,state.s.regions,state.s.geometry||[])
  scale(Math.min(960,input.width))
  const src=canvas.toDataURL('image/jpeg',.82)
  input.close()
  if($('file').files[0]!==f)return
  $('candidate').innerHTML=frame({photo:1,src,vision})
- $('result').textContent=(vision.reason||'Índice óptico '+fmt(vision.size,5))+' · '+flow(vision.flow)
+ $('result').textContent=(vision.reason||'Índice óptico '+fmt(vision.size,5))+' · '+(vision.quality?.mode||'')+' · '+flow(vision.flow)
  pending={uid:Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join(''),vision,image:src.split(',')[1]}
  $('analysis').hidden=false
 }
@@ -45,16 +45,20 @@ const fields={height:'Altura total (m)',capacity:'Capacidade (L)',diameter:'Diâ
 $('inputs').innerHTML=Object.entries(fields).map(([key,title])=>`<label>${title}<input type="number" min="0" step="any" name="${key}" required></label>`).join('')
 function configuration(){
  const form=$('config').elements
- for(const [k,v] of Object.entries(state.s))if(k!=='regions')form[k].value=Array.isArray(v)?v.map(r=>r.join(' ')).join('\n'):v
+ for(const [k,v] of Object.entries(state.s))if(!['regions','geometry','geometryRefs'].includes(k))form[k].value=Array.isArray(v)?v.map(r=>r.join(' ')).join('\n'):v
  form.zero.value=state.s.zero??0
  form.full.value=state.s.full??state.s.height
  setupLevels()
+ geometry=(state.s.geometry||[]).map(g=>g.slice())
+ geometryRefs=(state.s.geometryRefs||[]).slice()
  regions=state.s.regions.slice()
- $('pick').replaceChildren(...state.refs.filter(r=>r.vision.size).map(r=>new Option('Índice '+fmt(r.vision.size,5),r.id)))
+ $('pick').replaceChildren(...state.refs.filter(r=>r.vision.size||geometryRefs.includes(Number(r.id))).map(r=>new Option('Foto '+r.id,r.id)))
  loadReference()
 }
 function loadReference(){
  selected=state.refs.find(r=>r.id==$('pick').value)
+ const index=geometryRefs.indexOf(Number(selected?.id)),g=geometry[index]
+ if(selected&&g)selected={...selected,vision:{...selected.vision,cx:g[0],cy:g[1],size:g[2]}}
  $('zones').hidden=!selected
  if(!selected){$('zoneStatus').textContent='Adicione uma referência para marcar as entradas.';return}
  img=new Image();img.onload=paint;img.src=photo(selected.id)
@@ -95,7 +99,7 @@ $('zones').onpointermove=e=>{
 $('zones').onpointerup=$('zones').onpointercancel=()=>{startPoint=null}
 $('config').onsubmit=async e=>{
  e.preventDefault()
- const data=new FormData($('config')),settings={regions}
+ const data=new FormData($('config')),settings={regions,geometry,geometryRefs}
  for(const [k,v] of data)settings[k]=(k in fields||k==='zero'||k==='full')?Number(v):v.trim()?v.trim().split(/\n+/).map(r=>r.trim().split(/\s+/).map(Number)):[]
  if(settings.diameter>0&&!settings.table.length){
   const physical=Math.PI*settings.diameter**2/4*settings.height*1000

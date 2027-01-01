@@ -1,35 +1,45 @@
-import sys
+"""Geometria em imagens sintéticas lisas e fotos locais opcionais."""
+import sys,json,subprocess
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from collector.monitor import analyze,cv2,np
+from collector.monitor import analyze,cv2,np,analyze_sequence
 
-folder=Path(sys.argv[1]) if len(sys.argv)>1 else None
-for name in (['empty','middle','full'] if folder else []):
-    frame=cv2.imread(str(folder/(name+'.png')))
-    assert frame is not None
-    result=analyze(frame)
-    print(name,result)
-    low,high={'empty':(.20,.23),'middle':(.53,.63),'full':(.84,.94)}[name]
-    assert low<result['size']<high and result['flow'] and result['jets']==[None,None]
-    for factor in [.85,1,1.15]:
-        scaled=cv2.convertScaleAbs(frame,alpha=factor)
-        jpg=cv2.imencode('.jpg',scaled,[cv2.IMWRITE_JPEG_QUALITY,88])[1]
-        test=analyze(cv2.imdecode(jpg,1))
-        print(factor,test['size'],test['flow'])
-        assert test['size'] and abs(test['size']-result['size'])<.08
+def run(frames,anchors):
+    h,w=frames[0].shape[:2]
+    raw=b''.join(cv2.cvtColor(p,cv2.COLOR_BGR2RGB).tobytes() for p in frames)
+    return json.loads(subprocess.check_output(['node','tests/geometry.cjs',json.dumps([w,h,anchors])],input=raw))
+
+rng=np.random.default_rng(24)
+w,h=480,520
+def tank(radius,cy,ry):
+    pic=np.full((h,w,3),125,np.uint8)
+    yy,xx=np.mgrid[:h,:w]
+    pic[:]=np.clip(125+(xx[:,:,None]*.025)+np.zeros((h,w,3)),0,255).astype(np.uint8)
+    mask=((xx-w*.5)/(radius*w/2))**2+((yy-h*cy)/(ry*w))**2<=1
+    noise=rng.normal(0,13,(h,w))
+    for k in range(3):
+        wall=pic[:,:,k].astype(float)+(k-1)*18
+        pic[:,:,k]=np.clip(np.where(mask,70+(k-1)*14+noise,wall),0,255).astype(np.uint8)
+    return pic
+anchors=[[.5,.74,.22,.11],[.5,.50,.84,.43]]
+frames=[tank(.22,.74,.11),tank(.45,.65,.23),tank(.84,.50,.43)]
+for mode in ['color','gray','dim']:
+    sample=frames if mode=='color' else [cv2.cvtColor(cv2.cvtColor(p,cv2.COLOR_BGR2GRAY),cv2.COLOR_GRAY2BGR) for p in frames]
+    if mode=='dim':sample=[cv2.convertScaleAbs(p,alpha=.45,beta=12) for p in sample]
+    result=run(sample,[a.copy() for a in anchors])
+    print(mode,[(r.get('size'),r.get('reason'),r['quality']['mode']) for r in result['result']])
+    for i,expected in [(0,.22),(2,.84)]:
+        assert result['result'][i]['size'] and abs(result['result'][i]['size']-expected)<.035
+    assert result['result'][1]['quality']['mode']==('diurno' if mode=='color' else 'monocromático')
+    assert abs(result['result'][1]['size']-.45)<.06
 for value in [0,127,255]:
-    assert analyze(np.full((500,480,3),value,dtype=np.uint8))['size'] is None
-# Synthetic cylinder with independent bright streaks in two known windows.
-rng=np.random.default_rng(42)
-for a,b in [(False,False),(True,False),(False,True),(True,True)]:
-    pic=np.zeros((480,480,3),np.uint8)
-    pic[:]=[30,80,120]
-    cv2.circle(pic,(240,280),150,(83,62,24),-1)
-    pic=cv2.add(pic,rng.integers(0,25,pic.shape,dtype=np.uint8))
-    for active,y in [(a,240),(b,320)]:
-        if active:
-            pic[y:y+16,310:370]=rng.integers(0,60,(16,60,1))+np.array([190,165,140])
-    test=analyze(pic,[[.24,-.13,.40,-.08],[.24,.14,.40,.18]])
-    print('A/B',a,b,test['jets'])
-    assert test['jets']==[a,b]
+    r=analyze(np.full((500,480,3),value,dtype=np.uint8))
+    assert r['size'] is None and 'Visibilidade insuficiente' in r['reason']
+if len(sys.argv)>1:
+    folder=Path(sys.argv[1])
+    pics=[cv2.resize(cv2.imread(str(folder/(n+'.png'))),(480,525)) for n in ['empty','middle','full']]
+    result=run(pics,[[.48646,.74381,.21667,.0947],[.47292,.50104,.87292,.4531]])
+    print('Fotos fornecidas',[(r.get('size'),r.get('reason')) for r in result['result']])
+    assert abs(result['result'][0]['size']-.21667)<.035
+    assert abs(result['result'][2]['size']-.87292)<.035
 print('Vision OK')

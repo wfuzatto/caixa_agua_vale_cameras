@@ -15,7 +15,7 @@ function audit($tank,$event,$data){
 function defaults(){
     return ['height'=>30,'capacity'=>150000,'diameter'=>0,'critical'=>10,'low'=>25,'high'=>98,
         'zero'=>0,'full'=>30,'tolerance'=>0.9,'interval'=>60,'points'=>[[0.21667,0],[0.87292,30]],'table'=>[],
-        'regions'=>[],'limits'=>[[25,98],[25,98]],'retention'=>30];
+        'geometry'=>[],'geometryRefs'=>[],'regions'=>[],'limits'=>[[25,98],[25,98]],'retention'=>30];
 }
 function settings($input){
     if(!is_array($input))fail('Configuração ausente');
@@ -28,6 +28,21 @@ function settings($input){
     if($s['zero']>=$s['full']||$s['full']>$s['height'])fail('O nível de 0% deve ficar abaixo do nível de 100%, dentro da altura da caixa.');
     if($s['height']<=0||$s['capacity']<=0||$s['critical']>=$s['low']||$s['low']>=$s['high']||
        $s['high']>100||$s['interval']<10||$s['interval']>300||$s['retention']<1||$s['tolerance']>100)fail('Confira dimensões, intervalo e limites');
+    $s['geometry']??=[];
+    $s['geometryRefs']??=[];
+    if(!is_array($s['geometryRefs'])||!array_is_list($s['geometryRefs'])||!in_array(count($s['geometryRefs']),[0,2],true))fail('Referências inválidas');
+    foreach($s['geometryRefs'] as $rid)if(!is_int($rid)||$rid<1)fail('Referência inválida');
+    if(!is_array($s['geometry'])||!array_is_list($s['geometry'])||!in_array(count($s['geometry']),[0,2],true))fail('Marque os dois extremos');
+    foreach($s['geometry'] as $g){
+        if(!is_array($g)||!in_array(count($g),[4,5],true))fail('Elipse inválida');
+        foreach(array_slice($g,0,4) as $v)if(!is_numeric($v)||$v<=0||$v>1)fail('Coordenada inválida');
+        if(isset($g[4])){
+            if(!is_array($g[4])||count($g[4])!==4)fail('Textura inválida');
+            foreach($g[4] as $v)if(!is_numeric($v)||$v<0||$v>1)fail('Textura inválida');
+        }
+        if($g[2]<.05||$g[3]<.025)fail('Elipse muito pequena');
+    }
+    if($s['geometry']&&$s['geometry'][0][2]>=$s['geometry'][1][2])fail('A elipse de 0% deve ser menor que a de 100%');
     foreach(['points','table','regions','limits'] as $key){
         if(!is_array($s[$key]??null)||!array_is_list($s[$key])||count($s[$key])>100)fail('Lista inválida');
         foreach($s[$key] as $row){
