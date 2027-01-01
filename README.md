@@ -1,0 +1,48 @@
+# Vale Água
+
+Monitor de reservatórios por câmera fixa com painel em português, histórico em MariaDB/MySQL e análise de imagem local. O perfil inicial representa um reservatório de **150.000 L e 30 m úteis**.
+
+## Operação
+
+1. Entre no painel e escolha a caixa. Em **Fotos e análise**, selecione uma foto. A análise do navegador funciona mesmo sem o coletor.
+2. Deixe marcada a opção **Guardar como referência** nas imagens de calibração. Desmarque apenas para registrar uma medição operacional atual. A hora de uma importação manual é a hora da inclusão.
+3. Em **Calibração**, registre os pares de índice óptico e altura real. Use sempre o mesmo zoom, orientação, resolução relativa e posição. Cadastre no mínimo duas referências e prefira cinco ou mais alturas medidas, incluindo pontos intermediários. Use tabela altura × litros para tanque com seção variável. O volume nominal informado prevalece sobre o diâmetro, que serve para conferência.
+4. Selecione uma referência e desenhe primeiro a área A, depois B. Escolha trechos dos jatos antes da espuma, com água ao fundo. Verifique imagens com cada saída aberta e fechada em diferentes níveis. Sem áreas cadastradas o sistema só informa indício geral.
+5. Para corrigir uma leitura da versão atual, clique na foto ou em **Detalhes** no histórico. Registre altura e justificativa. O banco mantém a leitura anterior na auditoria. Mudanças de calibração criam outra versão e preservam o histórico.
+6. Em **Histórico**, clique no gráfico, filtre o período, compare dias ou exporte o histórico operacional completo em CSV UTC. As telas usam o horário do navegador. Em **Alertas**, reconhecer uma ocorrência registra o responsável. A recuperação das condições encerra o evento.
+
+## Instalação nova
+
+Requer PHP 8.1 ou posterior com PDO MySQL, Apache 2.4 e MariaDB ou MySQL. Bootstrap e Chart.js vêm no pacote. O navegador processa a foto via Canvas e JavaScript. PHP recebe a imagem JPEG compactada e os índices, valida os campos e calcula as grandezas. Use apenas operadores de confiança. O servidor não atesta a origem física de uma imagem.
+
+- Crie um banco UTF-8 e usuário exclusivo com acesso a esse banco. Copie **config.example.php** para **web/local.php** e preencha os dados e um token aleatório de 64 caracteres. Para gerar o token, use `php -r "echo bin2hex(random_bytes(32));"`.
+- Na raiz do projeto, execute `php install.php` no terminal. O instalador usa schema.sql e mostra a senha inicial do admin uma vez. É possível definir VALE_ADMIN antes da primeira instalação. Guarde os dados fora da área pública.
+- **XAMPP** — copie só o conteúdo de web, incluindo .htaccess e a configuração local, para a pasta caixa_agua do htdocs. Abra http://localhost/caixa_agua/. O executável usual é C:\xampp\php\php.exe.
+- **Locaweb** — publique apenas o conteúdo de web, configure credenciais específicas do ambiente e HTTPS. Se o plano não oferecer terminal, execute o instalador num banco local novo, exporte a estrutura com os cadastros iniciais e importe no banco do painel de hospedagem. Verifique suporte a .htaccess, PDO MySQL, limite de envio de 3 MB ou mais e cota de banco. Valide que local.php e core.php retornam 403 e que api.php sem sessão retorna 401. Faça backup antes de alterações.
+- Não publique collector, tests, configurações locais, arquivos do Git ou instalador no diretório web. Não compartilhe a senha e o token do coletor. O token é comum às caixas desta instalação. Use uma instalação por organização. Administradores criam caixas e usuários. Técnicos analisam imagens e calibram. Operadores consultam todas as caixas e reconhecem alertas.
+
+## Captura automática
+
+No computador local junto à câmera, use Node.js 20+ e Python 3.10+.
+
+    python -m pip install -r collector/requirements.txt
+    python collector/monitor.py collector/camera.local.json --once
+    python collector/monitor.py collector/camera.local.json
+
+Antes do teste, copie collector/example.json para collector/camera.local.json. Ajuste url, tank, token e source. A origem aceita uma URL de foto HTTP(S), um fluxo RTSP ou o índice numérico USB. Use uma origem por processo e mantenha o intervalo igual ao do painel, 60 segundos por padrão. Proteja a configuração e a pasta da fila. Para iniciar com o Windows, configure o Agendador de Tarefas com o executável Python e caminhos absolutos para o script e a configuração, sem --once. Mantenha o computador ligado.
+
+O coletor captura três quadros, seleciona o resultado mediano válido e exige concordância em pelo menos dois quadros para declarar o fluxo. O OpenCV lê e redimensiona imagens. O Node executa o mesmo detector de cor, textura e geometria do painel. A fila local persiste até confirmação pelo servidor, com identificador único por captura. Monitore o espaço local durante indisponibilidades prolongadas. Três imagens idênticas consecutivas são sinalizadas como possível congelamento.
+
+O painel atualiza a visão geral a cada 15 segundos nos intervalos relativos. As regras são avaliadas ao receber leituras ou consultar o painel. Para detectar indisponibilidade com painel fechado, agende também uma chamada independente por minuto a api.php?action=tick com o cabeçalho X-Collector configurado em segredo. Os alertas ficam no painel. Não há acionamento de válvulas, envio de mensagens ou controle da bomba.
+
+## Método e limites
+
+O detector busca a largura aparente da água azulada sobre parede verde ou marrom. Estima a região contínua em linhas horizontais e agrega as maiores larguras com mediana. A elipse é uma aproximação visual. O índice é a razão entre largura aparente e largura da imagem. A transformação interpola a altura pelo inverso do índice entre pontos vizinhos, hipótese de perspectiva para câmera fixa e seção circular. Tolera três pixels de diferença nos extremos da escala normalizada de 480 pixels. Fora da faixa, a leitura fica inconclusiva.
+
+A referência chamada vazia mostra água residual e foi adotada como zero útil. A cheia representa o limite operacional. Os dois extremos fornecidos são calibração, sem validação independente da precisão. A estimativa intermediária não comprova altura real. Mudança de câmera, luz, reflexo, espuma, obstruções, água com outra cor ou geometria diferente exigem nova validação. Não há rede neural treinada. Um jato visível é evidência visual de fluxo, sem comprovar posição mecânica ou vazão. Não use como única proteção contra transbordamento ou falta de água.
+
+O saldo em L/h usa medianas nas pontas de uma janela de 15 minutos com cobertura mínima. A margem de estabilidade é configurável em pontos percentuais. As barras de fluxo mostram tempo por amostragem. Eventos entre capturas podem escapar. Não se presume nível zero quando falta a foto.
+
+A tabela photos mantém um JPEG por leitura inicialmente. Em manutenção por amostragem a cada envio, após dois dias preserva aproximadamente uma foto de câmera por 15 minutos até a retenção configurada. Referências e evidências de alertas permanecem. Medições numéricas e auditoria permanecem. Planeje espaço e backups. O gráfico carrega até 45 mil registros por consulta, o CSV inclui todo o histórico operacional.
+
+Veja [testes e roteiro de homologação](QA.md).
