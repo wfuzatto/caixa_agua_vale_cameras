@@ -1,0 +1,95 @@
+'use strict'
+let pending,regions=[],selected,img,startPoint
+function clearPhoto(){
+ pending=null;$('analysis').hidden=true;$('file').value='';$('ref').checked=true
+}
+$('file').onchange=async()=>{
+ const f=$('file').files[0]
+ pending=null;$('analysis').hidden=true
+ if(!f)return
+ if(f.size>18000000)throw Error('Arquivo acima de 18 MB')
+ const input=await createImageBitmap(f)
+ const ratio=input.height/input.width
+ if(ratio<.4||ratio>3)throw Error('Proporção inválida')
+ const canvas=document.createElement('canvas')
+ const ctx=canvas.getContext('2d',{willReadFrequently:true})
+ function scale(w){
+  canvas.width=w;canvas.height=Math.round(w*ratio);ctx.imageSmoothingQuality='high'
+  ctx.drawImage(input,0,0,w,canvas.height)
+ }
+ scale(480)
+ const rgba=ctx.getImageData(0,0,480,canvas.height).data
+ const rgb=new Uint8Array(480*canvas.height*3)
+ for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]}
+ const vision=inspectTank(rgb,480,canvas.height,state.s.regions)
+ scale(Math.min(960,input.width))
+ const src=canvas.toDataURL('image/jpeg',.82)
+ input.close()
+ if($('file').files[0]!==f)return
+ $('candidate').innerHTML=frame({photo:1,src,vision})
+ $('result').textContent=(vision.reason||'Índice óptico '+fmt(vision.size,5))+' · '+flow(vision.flow)
+ pending={uid:Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join(''),vision,image:src.split(',')[1]}
+ $('analysis').hidden=false
+}
+$('save').onclick=async()=>{
+ if(!pending)return
+ $('save').disabled=true
+ try{
+  const ref=$('ref').checked
+  const saved=await api('save',{...pending,reference:ref})
+  clearPhoto();await refresh();if(!ref)go('home')
+  notify(saved.reason||'Salvo · '+fmt(saved.pct,1)+'%')
+ }finally{$('save').disabled=false}
+}
+const fields={height:'Altura útil (m)',capacity:'Capacidade (L)',diameter:'Diâmetro interno (m) · 0 se desconhecido',critical:'Crítico (%)',low:'Baixo (%)',high:'Alto (%)',interval:'Intervalo (10 a 300 s)',tolerance:'Margem estável (p.p.)',retention:'Retenção de fotos (dias)'}
+$('inputs').innerHTML=Object.entries(fields).map(([key,title])=>`<label>${title}<input type="number" min="0" step="any" name="${key}" required></label>`).join('')
+function configuration(){
+ const form=$('config').elements
+ for(const [k,v] of Object.entries(state.s))if(k!=='regions')form[k].value=Array.isArray(v)?v.map(r=>r.join(' ')).join('\n'):v
+ regions=state.s.regions.slice()
+ $('pick').replaceChildren(...state.refs.filter(r=>r.vision.size).map(r=>new Option('Índice '+fmt(r.vision.size,5),r.id)))
+ loadReference()
+}
+function loadReference(){
+ selected=state.refs.find(r=>r.id==$('pick').value)
+ $('zones').hidden=!selected
+ if(!selected){$('zoneStatus').textContent='Adicione uma referência para marcar as entradas.';return}
+ img=new Image();img.onload=paint;img.src=photo(selected.id)
+}
+$('pick').onchange=loadReference
+$('clearRegions').onclick=()=>{regions=[];paint()}
+function paint(){
+ if(!selected||!img.naturalWidth)return
+ const c=$('zones'),ctx=c.getContext('2d'),v=selected.vision
+ c.width=img.naturalWidth;c.height=img.naturalHeight
+ ctx.drawImage(img,0,0)
+ const d=v.size*c.width
+ regions.forEach(([x,y,r,b],i)=>{
+  ctx.strokeStyle=ctx.fillStyle=i?'#ffbe4a':'#27ffeb';ctx.lineWidth=4;ctx.font='bold 28px Arial'
+  ctx.strokeRect(v.cx*c.width+x*d,v.cy*c.height+y*d,(r-x)*d,(b-y)*d)
+  ctx.fillText(i?'B':'A',v.cx*c.width+x*d,v.cy*c.height+y*d-5)
+ })
+ $('zoneStatus').textContent=regions.length+' de 2 entradas delimitadas'
+}
+function position(e){
+ const box=$('zones').getBoundingClientRect(),v=selected.vision
+ return [((e.clientX-box.left)/box.width-v.cx)/v.size,((e.clientY-box.top)-box.height*v.cy)/(v.size*box.width)].map(x=>+Math.max(-1,Math.min(1,x)).toFixed(4))
+}
+$('zones').onpointerdown=e=>{startPoint=position(e);$('zones').setPointerCapture(e.pointerId)}
+$('zones').onpointermove=e=>{
+ if(!startPoint)return
+ const [x,y]=startPoint,[r,b]=position(e),i=Number($('which').value)
+ if(i>regions.length||x===r||y===b)return
+ regions[i]=[Math.min(x,r),Math.min(y,b),Math.max(x,r),Math.max(y,b)];paint()
+}
+$('zones').onpointerup=$('zones').onpointercancel=()=>{startPoint=null}
+$('config').onsubmit=async e=>{
+ e.preventDefault()
+ const data=new FormData($('config')),settings={regions}
+ for(const [k,v] of data)settings[k]=k in fields?Number(v):v.trim()?v.trim().split(/\n+/).map(r=>r.trim().split(/\s+/).map(Number)):[]
+ if(settings.diameter>0&&!settings.table.length){
+  const physical=Math.PI*settings.diameter**2/4*settings.height*1000
+  if(Math.abs(physical-settings.capacity)>settings.capacity*.05&&!confirm('O cilindro teria '+fmt(physical)+' L. Manter a capacidade informada como referência?'))return
+ }
+ await api('config',{settings,version:state.version});clearPhoto();await refresh(true);notify('Calibração salva')
+}
