@@ -51,6 +51,8 @@ textarea{min-height:120px}
 #notice{display:block;margin:0 0 16px;padding:12px}
 .preview{height:220px;border-radius:11px;background:#0a2231;display:grid;place-items:center;overflow:hidden;color:#bdd3e1}
 .frame{height:100%;max-width:100%;position:relative;overflow:hidden;margin:auto}
+.jetTag{position:absolute;z-index:3;pointer-events:none;background:#102535e8;color:white;border:1px solid;border-radius:4px;padding:2px 5px;font:600 11px/1.25 "Segoe UI",Arial,sans-serif;white-space:nowrap;max-width:100%}
+.jetOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .frame img{display:block;width:100%;height:100%;object-fit:fill}
 .frame i{position:absolute;border:2px solid #51f7f4;border-radius:50%;box-shadow:0 0 3px #133d4f}
 .chart{overflow:hidden;height:245px;position:relative;margin-top:12px}

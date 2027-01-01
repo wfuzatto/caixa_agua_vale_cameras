@@ -67,6 +67,13 @@ function paint(){
  c.width=img.naturalWidth;c.height=img.naturalHeight
  ctx.drawImage(img,0,0)
  const d=v.size*c.width
+ if(!regions.length){
+  ctx.strokeStyle='#ffbe4a';ctx.lineWidth=3;ctx.setLineDash([8,5])
+  ctx.strokeRect(v.cx*c.width+.245*d,v.cy*c.height-.06*d,.169*d,.178*d)
+  ctx.setLineDash([])
+  ctx.fillStyle='#ffbe4a';ctx.font='bold 22px Arial'
+  ctx.fillText('Fluxo geral',v.cx*c.width+.245*d,v.cy*c.height-.06*d-6)
+ }
  regions.forEach(([x,y,r,b],i)=>{
   ctx.strokeStyle=ctx.fillStyle=i?'#ffbe4a':'#27ffeb';ctx.lineWidth=4;ctx.font='bold 28px Arial'
   ctx.strokeRect(v.cx*c.width+x*d,v.cy*c.height+y*d,(r-x)*d,(b-y)*d)

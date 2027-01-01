@@ -50,7 +50,38 @@ function frame(r,overlay=true){
  if(!r?.photo)return 'Sem imagem disponível'
  const v=r.vision
  const line=overlay&&v.size?`<i style="left:${100*(v.cx-v.size/2)}%;width:${100*v.size}%;top:${100*v.top}%;height:${100*(v.bottom-v.top)}%"></i>`:''
- return `<div class="frame"><img alt="Interior do reservatório" src="${r.src||photo(r.id)}">${line}</div>`
+ const jets=overlay&&v.size?'<svg class="jetOverlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Áreas analisadas"></svg>':''
+ const data=jets? ' data-vision="'+encodeURIComponent(JSON.stringify(v))+'"':''
+ return `<div class="frame"${data}><img alt="Interior do reservatório" onload="paintJets(this)" src="${r.src||photo(r.id)}">${line}${jets}</div>`
+}
+function paintJets(img){
+ const parent=img.closest('.frame'),svg=parent?.querySelector('.jetOverlay')
+ if(!svg||!img.naturalWidth)return
+ const v=JSON.parse(decodeURIComponent(parent.dataset.vision))
+ const configured=!!v.regions?.length
+ const boxes=configured?v.regions:[[.245,-.06,.414,.118]]
+ const ratio=img.naturalWidth/img.naturalHeight
+ const ns='http://www.w3.org/2000/svg'
+ svg.replaceChildren()
+ parent.querySelectorAll('.jetTag').forEach(t=>t.remove())
+ boxes.forEach(([l,t,r,b],i)=>{
+  const clamp=n=>Math.max(0,Math.min(100,n))
+  const x=clamp(100*(v.cx+v.size*l)),y=clamp(100*(v.cy+v.size*t*ratio))
+  const right=clamp(100*(v.cx+v.size*r)),bottom=clamp(100*(v.cy+v.size*b*ratio))
+  if(right<=x||bottom<=y)return
+  const status=configured?v.jets[i]:v.flow
+  const color=status===true?'#4dffae':status===false?'#ffd166':'#ffb454'
+  const rect=document.createElementNS(ns,'rect')
+  for(const [k,n] of Object.entries({x,y,width:right-x,height:bottom-y,stroke:color,fill:color,'fill-opacity':.13,'stroke-width':2,'vector-effect':'non-scaling-stroke','stroke-dasharray':status===null?'5 3':'none'}))rect.setAttribute(k,n)
+  svg.append(rect)
+  const tag=document.createElement('span')
+  tag.className='jetTag'
+  tag.style.left=Math.min(x,55)+'%'
+  tag.style.top=Math.max(0,y-9)+'%'
+  tag.style.borderColor=color
+  tag.textContent=(configured?'Entrada '+(i?'B':'A'):'Área de fluxo')+' · '+(status===true?'visível':status===false?'ausente':'incerto')
+  parent.append(tag)
+ })
 }
 function inspect(r){
  if(!r)return
@@ -93,7 +124,7 @@ function render(){
  $('gaugeText').textContent=r?.pct==null?'—':fmt(r.pct)+'%'
  $('inlets').innerHTML=['Fluxo geral','Entrada A','Entrada B'].map((k,i)=>'<div>'+k+'<b>'+flow(!v?null:i?v.jets[i-1]:v.flow)+'</b></div>').join('')
  $('preview').innerHTML=frame(r,mark);$('preview').onclick=()=>inspect(r)
- $('caption').textContent=!r?'Aguardando imagem':mark?'Contorno estimado • toque para ampliar':'Imagem original • toque para ampliar'
+ $('caption').textContent=!r?'Aguardando imagem':mark?'Azul · contorno da água | Verde · fluxo visível | Amarelo · ausência ou incerteza. Toque para ampliar.':'Imagem original • toque para ampliar'
  if(['home','history'].includes(page))draw()
  if(page==='history')list()
  if(page==='photos'){

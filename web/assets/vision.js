@@ -55,6 +55,6 @@ function inspectTank(rgb,w,h,regions=[]) {
   const jets=[0,1].map(i=>regions[i]?band(regions[i],true):null)
   const impact=band([.245,-.06,.414,.118])
   const flow=jets.includes(true)||impact===true?true:jets.every(v=>v===false)?false:null
-  return {size:+(d/w).toFixed(5),cx:cx/w,cy:cy/h,top:top/h,bottom:bottom/h,flow,jets,reason:null}
+  return {size:+(d/w).toFixed(5),cx:cx/w,cy:cy/h,top:top/h,bottom:bottom/h,flow,jets,regions,reason:null}
 }
 if(typeof module!=='undefined')module.exports=inspectTank

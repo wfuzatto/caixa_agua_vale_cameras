@@ -96,7 +96,7 @@
 <label>Altura (m) e litros · opcional<textarea name="table" placeholder="0 0&#10;30 150000"></textarea></label>
 <label>Abertura e fechamento (%) · A e B<textarea name="limits" required></textarea></label></div>
 <h5>Áreas de detecção das entradas</h5>
-<p>Selecione uma referência e desenhe um retângulo sobre cada jato próximo da saída. Os retângulos acompanham o diâmetro aparente. Valide também com as saídas fechadas.</p>
+<p>Selecione uma referência e desenhe um retângulo sobre cada jato próximo da saída. Os retângulos acompanham o diâmetro aparente. Sem marcação, o sistema analisa a região geral de impacto em amarelo. Delimite cada jato próximo ao cano e valide também com as saídas fechadas.</p>
 <div class="d-flex flex-wrap gap-2 mb-3"><select id="pick" aria-label="Referência"></select><select id="which" aria-label="Entrada"><option value="0">Entrada A</option><option value="1">Entrada B</option></select>
 <button type="button" class="link" id="clearRegions">Limpar áreas</button></div>
 <canvas id="zones"></canvas><p id="zoneStatus"></p>

@@ -107,7 +107,15 @@ if($action==='save'&&$role!=='operador'){
     if(!is_array($v)||!array_key_exists('size',$v)||count($v['jets']??[])!==2||strlen(json_encode($v))>1000)fail('Análise inválida');
     foreach([$v['flow']??null,...$v['jets']] as $b)if($b!==null&&!is_bool($b))fail('Estado inválido');
     if(!array_is_list($v['jets'])||!array_key_exists('flow',$v)||!is_string($v['reason']??'')||strlen($v['reason']??'')>155)fail('Campos inválidos');
-    $v=array_intersect_key($v,array_flip(['size','cx','cy','top','bottom','reason','jets','flow']));
+    $v=array_intersect_key($v,array_flip(['size','cx','cy','top','bottom','reason','jets','flow','regions']));
+    if(isset($v['regions'])){
+        if(!is_array($v['regions'])||count($v['regions'])>2)fail('Regiões inválidas');
+        foreach($v['regions'] as $box){
+            if(!is_array($box)||count($box)!==4)fail('Região inválida');
+            foreach($box as $n)if(!is_numeric($n)||$n < -1||$n > 1)fail('Região inválida');
+            if($box[0]>=$box[2]||$box[1]>=$box[3])fail('Região inválida');
+        }
+    }
     if($v['size']!==null)foreach(['size','cx','cy','top','bottom'] as $key)
         if(!is_numeric($v[$key]??null)||$v[$key]<0||$v[$key]>1)fail('Posição inválida');
     $image=base64_decode($in['image']??'',true);

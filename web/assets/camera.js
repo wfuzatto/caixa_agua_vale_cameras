@@ -69,7 +69,16 @@ cam.onsubmit=async e=>{
    img.alt='Prévia da câmera';img.style='width:100%;height:320px;object-fit:contain'
    await img.decode()
    if(current!==sequence)return
-   $('camView').replaceChildren(img)
+   const canvas=document.createElement('canvas')
+   canvas.width=480;canvas.height=Math.round(480*img.naturalHeight/img.naturalWidth)
+   const ctx=canvas.getContext('2d',{willReadFrequently:true})
+   ctx.drawImage(img,0,0,canvas.width,canvas.height)
+   const rgba=ctx.getImageData(0,0,canvas.width,canvas.height).data
+   const rgb=new Uint8Array(canvas.width*canvas.height*3)
+   for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]}
+   const vision=inspectTank(rgb,canvas.width,canvas.height,state.s.regions)
+   $('camView').innerHTML=frame({photo:1,src:img.src,vision})
+   $('camView').querySelector('.frame').style.height='100%'
    $('bridge').textContent='● Coletor online';$('bridge').className='text-success'
    cameraMessage('Conexão confirmada às '+new Date().toLocaleTimeString('pt-BR')+'. Salve em até 3 minutos para iniciar a captura.')
    previewImage=data.image;ticket=test.ticket

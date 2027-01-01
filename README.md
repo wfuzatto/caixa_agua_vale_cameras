@@ -43,6 +43,10 @@ O coletor captura três quadros, seleciona a mediana válida e exige concordânc
 
 O painel atualiza a visão geral a cada 15 segundos nos intervalos relativos. As regras são avaliadas ao receber leituras ou consultar o painel. Para detectar indisponibilidade com painel fechado, agende também uma chamada independente por minuto a api.php?action=tick com o cabeçalho X-Collector configurado em segredo. Os alertas ficam no painel. Não há acionamento de válvulas, envio de mensagens ou controle da bomba.
 
+## Marcações na imagem
+
+O painel, a inspeção de fotos e a prévia da câmera mostram as regiões analisadas. Azul indica o contorno estimado da água. Verde indica fluxo visível na região, e amarelo indica ausência ou resultado inconclusivo. Sem regiões A e B delimitadas, a marcação mostra a área geral de impacto utilizada pelo detector. Configure as regiões em Calibração para acompanhar cada saída. As caixas indicam áreas de análise e não um contorno preciso dos pixels do jato.
+
 ## Método e limites
 
 O detector busca a largura aparente da água azulada sobre parede verde ou marrom. Estima a região contínua em linhas horizontais e agrega as maiores larguras com mediana. A elipse é uma aproximação visual. O índice é a razão entre largura aparente e largura da imagem. A transformação interpola a altura pelo inverso do índice entre pontos vizinhos, hipótese de perspectiva para câmera fixa e seção circular. Tolera três pixels de diferença nos extremos da escala normalizada de 480 pixels. Fora da faixa, a leitura fica inconclusiva.
