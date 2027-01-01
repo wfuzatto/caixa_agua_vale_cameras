@@ -92,9 +92,56 @@ function waterBoundary(gray,w,h){
     add(c.cx+x,c.cy+y,c.rx+a,c.ry+b)
  }
  const best=pool.sort((a,b)=>b.score-a.score)[0]
+ // Em profundidade, os reflexos se concentram no miolo. Use a textura
+ // como semente e procure a transição para a parede em volta dela.
+ if(best&&best.rx<w*.21&&best.score>.52){
+  const rim=deepBoundary(gray,texture,w,h,rays,best)
+  if(rim)return rim
+ }
  return best&&best.score>.80?best:null
 }
 
+function deepBoundary(gray,texture,w,h,rays,seed){
+ const candidates=[]
+ const clamp=x=>Math.min(1,Math.max(0,x))
+ function test(cx,cy,rx,ry){
+  if(rx<w*.065||rx>w*.24||ry<.72*rx||ry>1.24*rx||cy-ry<0||cy+ry>=h)return
+  let n=0,contrast=0,wet=0,dry=0,dark=0,score=0
+  const sectors=new Uint8Array(8)
+  for(let i=0;i<rays.length;i++){
+   const [co,si]=rays[i],x=rx*co,y=ry*si
+   if(cx+x*1.2<6||cx+x*1.2>=w-6||cy+y*1.2<6||cy+y*1.2>=h-6)continue
+   const at=r=>Math.round(cy+y*r)*w+Math.round(cx+x*r)
+   const base=Math.min(gray[at(.91)],gray[at(.95)],gray[at(.98)])
+   const near=gray[at(1.06)],far=gray[at(1.14)]
+   const gain=Math.min(near,far)-base
+   const scale=Math.max(4,base*.25)
+   const inner=(texture[at(.55)]+texture[at(.72)]+texture[at(.85)])/3
+   const outer=(texture[at(1.10)]+texture[at(1.18)])/2
+   const edge=Math.max(texture[at(.96)],texture[at(1)],texture[at(1.03)])
+   wet+=inner;dry+=outer;dark+=base<60?1:0
+   if(gain>=scale*.6&&outer<.45){contrast++;sectors[Math.floor(i/10)]++}
+   score+=.45*clamp(gain/scale)+.25*edge+.3*inner-.6*outer
+   n++
+  }
+  if(n<60||dark<n*.65||wet<n*.32||dry>n*.28||contrast<n*.38||
+     sectors.filter(count=>count>=3).length<5)return
+  candidates.push({cx,cy,rx,ry,score:score/n,support:contrast/n,texture:wet/n,deep:true})
+ }
+ const base=(seed.rx+seed.ry)/2
+ for(const scale of [.95,1.1,1.25,1.4,1.55,1.7])
+  for(const ratio of [.82,.92,1,1.1])
+   for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)
+    test(seed.cx+dx*base*.14,seed.cy+dy*base*.14,scale*base,ratio*scale*base)
+ for(const step of [4,2,1]){
+  const top=candidates.sort((a,b)=>b.score-a.score).slice(0,5)
+  for(const c of top)for(const x of [-step,0,step])for(const y of [-step,0,step])
+   for(const a of [-step,0,step])for(const b of [-step,0,step])
+    test(c.cx+x,c.cy+y,c.rx+a,c.ry+b)
+ }
+ const best=candidates.sort((a,b)=>b.score-a.score)[0]
+ return best&&best.score>.42?best:null
+}
 
 async function inspectTank(rgb,w,h,regions=[],geometry=[]){
  const {cv}=await visionReady
@@ -134,11 +181,13 @@ async function inspectTank(rgb,w,h,regions=[],geometry=[]){
   const finish=(cx,cy,rx,ry,quality)=>({size:+(2*rx/w).toFixed(5),cx:cx/w,cy:cy/h,
     top:Math.max(0,(cy-ry)/h),bottom:Math.min(1,(cy+ry)/h),quality,flow:null,jets:[null,null],regions,reason:null,algorithm:2})
   const water=waterBoundary(gray,w,h)
-  function measuredWater(){
+  if(water){
    quality.water=+water.score.toFixed(3)
    quality.geometry=+water.support.toFixed(3)
-   quality.texture=+Math.min(1,water.score).toFixed(3)
+   quality.texture=+Math.min(1,water.texture??water.score).toFixed(3)
    quality.provisional=geometry.length!==2
+  }
+  function measuredWater(){
    return finish(water.cx,water.cy,water.rx,water.ry,quality)
   }
   if(water&&geometry.length!==2)return measuredWater()
@@ -188,7 +237,9 @@ async function inspectTank(rgb,w,h,regions=[],geometry=[]){
    scored.sort((a,b)=>b.score-a.score)
    const best=scored[0]
    if(water&&best&&best.distance!==null&&best.distance<.001&&best.support>.32&&Math.abs(best.rx-water.rx)<w*.065)return finish(best.cx,best.cy,best.rx,best.ry,quality)
-   if(water&&(!best||Math.abs(best.rx-water.rx)>w*.035||
+   // Em baixa luz, a assinatura de brilho muda mesmo com a água parada.
+   // Prefira a borda confirmada à semelhança com outra altura da curva.
+   if(water&&(water.deep||!best||Math.abs(best.rx-water.rx)>w*.035||
       Math.abs(best.cy-best.ry-water.cy+water.ry)>h*.08)){
     if(water.rx/w<low-.025||water.rx/w>high+.065)
      return invalid('Coroa da água fora da calibração')

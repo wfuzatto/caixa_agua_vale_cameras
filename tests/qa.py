@@ -94,7 +94,12 @@ refs=[]
 for _ in range(2):
     refs.append(post('save',dict(tank=geo_tank,uid=uuid.uuid4().hex,reference=True,
         vision=v,image=m.encode(pic)))['id'])
-geo_cfg=s.get(endpoint+'state',params={'tank':geo_tank}).json()['s']
+post('reanalyze',dict(tank=geo_tank,id=refs[0],version=1,vision=dict(v,algorithm=2)))
+uncalibrated=s.get(endpoint+'state',params={'tank':geo_tank}).json()
+detected=next(r for r in uncalibrated['refs'] if str(r['id'])==str(refs[0]))
+assert json.loads(detected['vision'])['size']==v['size']
+assert all(detected[k] is None for k in ('pct','height','liters'))
+geo_cfg=uncalibrated['s']
 geo_cfg.update(geometry=[[.5,.74,.22,.11,[.05,.1,.04,.5]],[.5,.50,.84,.42,[.1,.15,.05,.7]]],geometryRefs=[int(r) for r in refs])
 post('config',dict(tank=geo_tank,settings=geo_cfg,version=1))
 post('config',dict(tank=geo_tank,settings=dict(geo_cfg,geometryRefs=[refs[0],99999999]),version=2),422)

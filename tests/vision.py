@@ -47,6 +47,27 @@ for frame in (pool,wall):
         assert analyze(frame,[],[[.46,.71,.2,.09],[.46,.71,.9,.405]])['size'] is None
     else:
         assert r['size'] and abs(r['size']-280/480)<.055 and abs(r['top']-212/480)<.045,r
+# Sparse infrared reflections stop well before the actual boundary.
+dim_rng=np.random.default_rng(47)
+for x,y,rx,ry in [(224,375,71,64),(245,350,62,57),(210,328,85,80)]:
+    d=np.hypot((xx-x)/rx,(yy-y)/ry)
+    noise=dim_rng.normal(0,1,d.shape)
+    side=np.clip(18+90*(d-1)+2*np.sin(43*d),14,128)+noise
+    surface=17+18*np.maximum(0,1-d)+noise
+    highlights=dim_rng.random(d.shape)<(.003+.38*np.maximum(0,.8-d))
+    surface[highlights]+=dim_rng.uniform(5,110,highlights.sum())
+    surface[(d>.96)&(d<1)&(dim_rng.random(d.shape)<.035)]+=22
+    for visible in (True,False):
+        image=np.where(d<=1,surface,side) if visible else side
+        image=image.clip(0,255).astype(np.uint8)
+        cv2.line(image,(460,160),(x+rx-8,y-30),105,8)
+        r=analyze(cv2.cvtColor(image,cv2.COLOR_GRAY2BGR))
+        if visible:
+            assert r['size'] and abs(r['size']*240-rx)<5,r
+            assert abs(r['top']*480-(y-ry))<6 and abs(r['bottom']*480-(y+ry))<6,r
+        else:
+            assert r['size'] is None,r
+print('IR profundo e parede sem água OK')
 for value in [0,127,255]:
     r=analyze(np.full((500,480,3),value,dtype=np.uint8))
     assert r['size'] is None and 'Visibilidade insuficiente' in r['reason']

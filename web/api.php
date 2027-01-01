@@ -174,9 +174,6 @@ if(in_array($action,['reanalysisList','reanalyze'],true)){
     }
     $v=array_intersect_key($v,array_flip(['size','cx','cy','top','bottom','reason','jets','flow','regions','quality','algorithm']));
     $ref=array_search($rid,array_map('intval',$s['geometryRefs']??[]),true);
-    if(empty($s['geometry'])&&$v['size']!==null){
-        $v['size']=null;$v['reason']='Calibre as elipses de 0% e 100%';
-    }
     if($ref!==false&&isset($s['geometry'][$ref])){
         $g=$s['geometry'][$ref];$v['size']=$g[2];$v['cx']=$g[0];$v['cy']=$g[1];
         $pic=one('SELECT image FROM photos WHERE reading_id=?',$rid);
@@ -184,7 +181,7 @@ if(in_array($action,['reanalysisList','reanalyze'],true)){
         $ry=$g[3]*$dim[0]/$dim[1];
         $v['top']=max(0,$g[1]-$ry);$v['bottom']=min(1,$g[1]+$ry);
     }
-    [$h,$l,$pct,$why]=$v['size']===null?[null,null,null,$v['reason']??'Inconclusivo']:measure($v['size'],$s);
+    [$h,$l,$pct,$why]=readingValues($v,$s,true);
     audit($id,'Reanálise de foto',['foto'=>$rid,'anterior'=>$row,'versao'=>$version]);
     sql('UPDATE readings SET vision=?,height=?,liters=?,pct=?,reason=?,version=? WHERE id=?',json_encode($v),$h,$l,$pct,$why,$version,$rid);
     out(['ok'=>true]);
@@ -256,10 +253,7 @@ if($action==='save'&&$role!=='operador'){
         $last=sql("SELECT digest FROM readings WHERE tank=? AND source='camera' AND ts<? ORDER BY ts DESC LIMIT 2",$id,$ts)->fetchAll(PDO::FETCH_COLUMN);
         if($last===[$digest,$digest])$v=['size'=>null,'flow'=>null,'jets'=>[null,null],'reason'=>'Imagem congelada'];
     }
-    if($source!=='referencia'&&($v['algorithm']??0)===2&&empty($s['geometry'])){
-        $v['size']=null;$v['reason']='Marque as elipses de 0% e 100% na calibração';
-    }
-    [$h,$l,$p,$why]=$v['size']===null?[null,null,null,$v['reason']??'Inconclusivo']:measure($v['size'],$s);
+    [$h,$l,$p,$why]=readingValues($v,$s,($v['algorithm']??0)===2);
     sql('INSERT INTO readings(uid,tank,ts,received,version,source,vision,height,liters,pct,reason,digest) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
         $uid,$id,$ts,$now,$version,$source,json_encode($v),$h,$l,$p,$why,$digest);
     $rid=$db->lastInsertId();

@@ -81,6 +81,13 @@ function levelPct($h,$s){
     $high=$s['full']??$s['height'];
     return round(max(0,min(100,100*($h-$low)/($high-$low))),3);
 }
+// A foto pode ter contorno visível antes de existir uma escala física.
+function readingValues($vision,$settings,$requiresGeometry){
+    if($vision['size']===null)return [null,null,null,$vision['reason']??'Inconclusivo'];
+    if($requiresGeometry&&empty($settings['geometry']))
+        return [null,null,null,'Contorno detectado. Calibre as fotos de 0% e 100% para medir o nível.'];
+    return measure($vision['size'],$settings);
+}
 function measure($size,$s){
     $p=$s['points'];$a=$p[0][0];$b=end($p)[0];
     // Tolerância de quantização das referências (até 3 pixels em 480).
