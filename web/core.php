@@ -1,0 +1,135 @@
+<?php
+declare(strict_types=1);
+function fail(string $msg,int $code=422):never {
+    http_response_code($code);
+    echo json_encode(['error'=>$msg]); exit;
+}
+function sql($query,...$args){
+    global $db;
+    $q=$db->prepare($query); $q->execute($args); return $q;
+}
+function one($query,...$args){return sql($query,...$args)->fetch()?:null;}
+function audit($tank,$event,$data){
+    sql('INSERT INTO audit(ts,actor,tank,event,detail) VALUES(?,?,?,?,?)',time(),$_SESSION['login']??'coletor',$tank,$event,json_encode($data));
+}
+function defaults(){
+    return ['height'=>30,'capacity'=>150000,'diameter'=>0,'critical'=>10,'low'=>25,'high'=>98,
+        'tolerance'=>0.9,'interval'=>60,'points'=>[[0.21667,0],[0.87292,30]],'table'=>[],
+        'regions'=>[],'limits'=>[[25,98],[25,98]],'retention'=>30];
+}
+function settings($input){
+    if(!is_array($input))fail('Configuração ausente');
+    $s=array_intersect_key($input,defaults());
+    foreach(['height','capacity','diameter','critical','low','high','interval','tolerance','retention'] as $k){
+        if(!is_numeric($s[$k]??null)||!is_finite((float)$s[$k])||$s[$k]<0)fail('Valor inválido em '.$k);
+        $s[$k]=(float)$s[$k];
+    }
+    if($s['height']<=0||$s['capacity']<=0||$s['critical']>=$s['low']||$s['low']>=$s['high']||
+       $s['high']>100||$s['interval']<10||$s['interval']>300||$s['retention']<1||$s['tolerance']>100)fail('Confira dimensões, intervalo e limites');
+    foreach(['points','table','regions','limits'] as $key){
+        if(!is_array($s[$key]??null)||!array_is_list($s[$key])||count($s[$key])>100)fail('Lista inválida');
+        foreach($s[$key] as $row){
+            if(!is_array($row)||!array_is_list($row)||count($row)!==($key==='regions'?4:2))fail('Formato inválido em '.$key);
+            foreach($row as $v)if(!(is_int($v)||is_float($v))||!is_finite($v))fail('Use números na calibração');
+        }
+    }
+    if(count($s['regions'])>2||count($s['limits'])!==2)fail('Confira as duas entradas');
+    foreach($s['limits'] as [$a,$b])if($a<0||$a>=$b||$b>100)fail('Limites das boias inválidos');
+    foreach($s['regions'] as [$a,$b,$c,$d])if($a>=$c||$b>=$d||min($a,$b)<-1||max($c,$d)>1)fail('Região inválida');
+    foreach(['points','table'] as $k){
+        $p=$s[$k]; if(!$p&&$k==='table')continue;
+        if(count($p)<2)fail('Inclua ao menos dois pontos');
+        $x=$y=-1;
+        foreach($p as [$a,$b]){
+            if($a<0||$b<0||$a<=$x||$b<=$y||$a>($k==='points'?1:$s['height'])||$b>($k==='points'?$s['height']:$s['capacity']))fail('Pontos fora de ordem ou de escala');
+            [$x,$y]=[$a,$b];
+        }
+        if($k==='table'&&($p[0]!=[0,0]||$x!=$s['height']||$y!=$s['capacity']))fail('Tabela deve ir de zero à capacidade máxima');
+    }
+    return $s;
+}
+function interpolate($x,$points,$perspective=false){
+    for($i=1;$i<count($points);$i++){
+        [$a,$b]=$points[$i-1]; [$c,$d]=$points[$i];
+        if($x>=$a&&$x<=$c){
+            $t=($x-$a)/($c-$a);
+            if($perspective&&$a>0)$t*=$c/$x;
+            return $b+($d-$b)*$t;
+        }
+    }
+    return null;
+}
+function measure($size,$s){
+    $p=$s['points'];$a=$p[0][0];$b=end($p)[0];
+    // Tolerância de quantização das referências (até 3 pixels em 480).
+    if(abs($size-$a)<=.006251)$size=$a;
+    if(abs($size-$b)<=.006251)$size=$b;
+    $h=interpolate($size,$p,true);
+    if($h===null)return [null,null,null,'Fora da faixa calibrada'];
+    $l=$s['table']?interpolate($h,$s['table']):$s['capacity']*$h/$s['height'];
+    return [round($h,4),round($l,2),round(100*$l/$s['capacity'],3),null];
+}
+function median($a){sort($a);$n=count($a);return ($a[intdiv($n,2)]+$a[intdiv($n-1,2)])/2;}
+function trend($rows,$s){
+    $unknown=['label'=>'Indeterminado','delta'=>null,'rate'=>null];
+    if(!$rows||$rows[0]['pct']===null)return $unknown;
+    $end=$rows[0]['ts']; $early=$late=$seen=[];
+    foreach($rows as $r){
+        $age=$end-$r['ts'];
+        if($age>900)break;
+        $slot=(int)floor($age/$s['interval']);
+        if($r['pct']===null||isset($seen[$slot]))continue;
+        $seen[$slot]=1;
+        if($age>=720)$early[]=$r;
+        if($age<=180)$late[]=$r;
+    }
+    $min=$s['interval']<=90?2:1;
+    if(count($early)<$min||count($late)<$min||count($seen)<ceil(630/$s['interval']))return $unknown;
+    $diff=fn($k)=>median(array_column($late,$k))-median(array_column($early,$k));
+    $p=$diff('pct');
+    return ['label'=>abs($p)<=$s['tolerance']?'Estável':($p>0?'Subindo':'Caindo'),
+        'delta'=>round($diff('liters')),'rate'=>round(3600*$diff('liters')/$diff('ts'))];
+}
+function recent($id,$version){
+    $rows=sql("SELECT id,ts,pct,liters,vision,reason FROM readings WHERE tank=? AND version=? AND source<>'referencia' ORDER BY ts DESC,id DESC LIMIT 120",$id,$version)->fetchAll();
+    foreach($rows as &$r)$r['vision']=json_decode($r['vision'],true);
+    return $rows;
+}
+function evaluate($id,$s,$rows,$now){
+    $first=$rows[0]??null;
+    $stale=!$first||$now-$first['ts']>=3*$s['interval'];
+    $trend=trend($rows,$s);
+    $conditions=['Sem atualização'=>$stale&&($first||one("SELECT id FROM readings WHERE tank=? AND source='camera' LIMIT 1",$id))];
+    $check=function($count,$fn)use($rows,$s){
+        if(count($rows)<$count)return null;
+        for($i=0;$i<$count;$i++){
+            if($i&&$rows[$i-1]['ts']-$rows[$i]['ts']>1.6*$s['interval'])return null;
+            $v=$fn($rows[$i]);if($v===null)return null;
+            if(!$v)return false;
+        }
+        return true;
+    };
+    if($first&&!$stale){
+        $conditions['Leitura indisponível']=$check(3,fn($r)=>$r['pct']===null);
+        foreach(['Reserva crítica'=>'critical','Reserva baixa'=>'low','Nível alto'=>'high'] as $name=>$key)
+            $conditions[$name]=$check(2,fn($r)=>$r['pct']===null?null:($key==='high'?$r['pct']>=$s[$key]:$r['pct']<=$s[$key]));
+        foreach($s['limits'] as $i=>[$lo,$hi]){
+            $name=$i?'B':'A';
+            foreach([false,true] as $on){
+                $conditions['Entrada '.$name.($on?' • verificar fechamento':' • verificar abertura')]=$check($on?3:1+(int)ceil(300/$s['interval']),function($r)use($i,$lo,$hi,$on){
+                    $j=$r['vision']['jets'][$i];
+                    if($r['pct']===null||$j===null)return null;
+                    return $j===$on&&($on?$r['pct']>=$hi:$r['pct']<=$lo);
+                });
+            }
+        }
+        $conditions['Reposição insuficiente']=$trend['delta']===null?null:($trend['label']==='Caindo'?$check((int)ceil(900/$s['interval']),fn($r)=>$r['vision']['flow']):false);
+    }
+    foreach($conditions as $kind=>$active){
+        if($active===null)continue;
+        $open=one('SELECT id FROM alerts WHERE tank=? AND kind=? AND ended IS NULL',$id,$kind);
+        if($active&&!$open)sql('INSERT INTO alerts(tank,kind,started,evidence) VALUES(?,?,?,?)',$id,$kind,$now,$first['id']??null);
+        if(!$active&&$open)sql('UPDATE alerts SET ended=? WHERE id=?',$now,$open['id']);
+    }
+    return [$stale,$trend];
+}
