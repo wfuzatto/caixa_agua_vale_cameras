@@ -42,6 +42,40 @@ $('save').onclick=async()=>{
  }finally{$('save').disabled=false}
 }
 const fields={height:'Altura total (m)',capacity:'Capacidade (L)',diameter:'Diâmetro interno (m) · 0 se desconhecido',critical:'Crítico (%)',low:'Baixo (%)',high:'Alto (%)',interval:'Intervalo (10 a 300 s)',tolerance:'Margem estável (p.p.)',retention:'Retenção de fotos (dias)'}
+$('reanalyze').onclick=async()=>{
+ if(!confirm('Reanalisar todas as fotos salvas desta caixa com a calibração atual?'))return
+ const button=$('reanalyze'),status=$('reanalysisStatus'),currentTank=tank
+ button.disabled=true
+ let after=0,done=0,skipped=0,failed=0
+ try{
+  while(tank===currentTank){
+   const {ids,version}=await api('reanalysisList',{after})
+   if(version!==state.version)throw Error('Calibração alterada. Reabra o painel.')
+   if(!ids.length)break
+   for(const id of ids){
+    if(tank!==currentTank)throw Error('Caixa alterada.')
+    after=id
+    try{
+     const response=await fetch(photo(id))
+     if(!response.ok)throw Error('Foto indisponível')
+     const img=await createImageBitmap(await response.blob())
+     const c=document.createElement('canvas');c.width=480;c.height=Math.round(480*img.height/img.width)
+     const ctx=c.getContext('2d',{willReadFrequently:true})
+     ctx.drawImage(img,0,0,c.width,c.height);img.close()
+     const rgba=ctx.getImageData(0,0,c.width,c.height).data,rgb=new Uint8Array(c.width*c.height*3)
+     for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]}
+     const vision=await inspectTank(rgb,c.width,c.height,state.s.regions,state.s.geometry||[])
+     const result=await api('reanalyze',{id,version,vision})
+     if(result.skipped)skipped++;else done++
+    }catch(e){failed++}
+    status.textContent='Reanalisadas '+done+' · preservadas '+skipped+' · falhas '+failed
+   }
+  }
+  await refresh()
+  notify('Reanálise concluída · '+done+' atualizadas · '+skipped+' preservadas · '+failed+' falhas')
+ }catch(e){status.textContent=e.message}
+ finally{button.disabled=false}
+}
 $('inputs').innerHTML=Object.entries(fields).map(([key,title])=>`<label>${title}<input type="number" min="0" step="any" name="${key}" required></label>`).join('')
 function configuration(){
  const form=$('config').elements

@@ -99,6 +99,14 @@ geo_cfg.update(geometry=[[.5,.74,.22,.11,[.05,.1,.04,.5]],[.5,.50,.84,.42,[.1,.1
 post('config',dict(tank=geo_tank,settings=geo_cfg,version=1))
 post('config',dict(tank=geo_tank,settings=dict(geo_cfg,geometryRefs=[refs[0],99999999]),version=2),422)
 print('Geometria e referências OK')
+before=s.get(endpoint+'state',params={'tank':geo_tank}).json()['refs'][0]
+listed=post('reanalysisList',dict(tank=geo_tank,after=0))
+assert before['id'] in listed['ids']
+post('reanalyze',dict(tank=geo_tank,id=before['id'],version=1,vision=v),409)
+post('reanalyze',dict(tank=geo_tank,id=before['id'],version=2,vision=v))
+after=next(r for r in s.get(endpoint+'state',params={'tank':geo_tank}).json()['refs'] if r['id']==before['id'])
+assert after['ts']==before['ts'] and after['photo']
+print('Reanálise de foto salva OK')
 operator=dict(login='qa'+tag,password=uuid.uuid4().hex)
 post('user',dict(**operator,role='operador'))
 post('logout',{})
@@ -106,4 +114,5 @@ post('login',operator)
 post('create',{'name':'denied'},403)
 post('config',dict(tank=tank,settings=cfg,version=2),403)
 post('save',dict(tank=tank),403)
+post('reanalysisList',dict(tank=tank),403)
 print('Roles OK')

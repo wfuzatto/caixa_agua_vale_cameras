@@ -139,6 +139,43 @@ $db->beginTransaction();
 $t=one('SELECT * FROM tanks WHERE id=? FOR UPDATE',$id);
 if(!$t)fail('Caixa não encontrada',404);
 $s=json_decode($t['settings'],true);$version=$t['version'];$now=time();
+if(in_array($action,['reanalysisList','reanalyze'],true)){
+    if(!$post||!in_array($role,['admin','tecnico'],true))fail('Acesso restrito',403);
+    if($action==='reanalysisList'){
+        $rows=sql('SELECT r.id FROM readings r JOIN photos p ON p.reading_id=r.id WHERE r.tank=? AND r.id>? ORDER BY r.id LIMIT 100',$id,(int)($in['after']??0))->fetchAll(PDO::FETCH_COLUMN);
+        out(['ids'=>$rows,'version'=>$version]);
+    }
+    if(($in['version']??null)!=$version)fail('Calibração alterada. Reinicie a reanálise.',409);
+    $rid=(int)($in['id']??0);
+    $row=one('SELECT r.* FROM readings r JOIN photos p ON p.reading_id=r.id WHERE r.id=? AND r.tank=? FOR UPDATE',$rid,$id);
+    if(!$row)fail('Foto indisponível',404);
+    $old=json_decode($row['vision'],true);
+    if(!empty($old['reviewed']))out(['skipped'=>true]);
+    $v=$in['vision']??null;
+    if(!is_array($v)||!array_key_exists('size',$v)||strlen(json_encode($v))>2000)fail('Análise inválida');
+    if(!is_array($v['jets']??null)||count($v['jets'])!==2)fail('Fluxo inválido');
+    foreach([$v['flow']??null,...$v['jets']] as $b)if($b!==null&&!is_bool($b))fail('Fluxo inválido');
+    if($v['size']!==null){
+        foreach(['size','cx','cy','top','bottom'] as $k)
+            if(!is_numeric($v[$k]??null)||$v[$k]<0||$v[$k]>1)fail('Geometria inválida');
+    }
+    $v=array_intersect_key($v,array_flip(['size','cx','cy','top','bottom','reason','jets','flow','regions','quality','algorithm']));
+    $ref=array_search($rid,array_map('intval',$s['geometryRefs']??[]),true);
+    if(empty($s['geometry'])&&$v['size']!==null){
+        $v['size']=null;$v['reason']='Calibre as elipses de 0% e 100%';
+    }
+    if($ref!==false&&isset($s['geometry'][$ref])){
+        $g=$s['geometry'][$ref];$v['size']=$g[2];$v['cx']=$g[0];$v['cy']=$g[1];
+        $pic=one('SELECT image FROM photos WHERE reading_id=?',$rid);
+        $dim=getimagesizefromstring($pic['image']);
+        $ry=$g[3]*$dim[0]/$dim[1];
+        $v['top']=max(0,$g[1]-$ry);$v['bottom']=min(1,$g[1]+$ry);
+    }
+    [$h,$l,$pct,$why]=$v['size']===null?[null,null,null,$v['reason']??'Inconclusivo']:measure($v['size'],$s);
+    audit($id,'Reanálise de foto',['foto'=>$rid,'anterior'=>$row,'versao'=>$version]);
+    sql('UPDATE readings SET vision=?,height=?,liters=?,pct=?,reason=?,version=? WHERE id=?',json_encode($v),$h,$l,$pct,$why,$version,$rid);
+    out(['ok'=>true]);
+}
 if($action==='regions')out(['regions'=>$s['regions'],'geometry'=>$s['geometry']??[],'version'=>$version]);
 if($action==='config'&&in_array($role,['admin','tecnico'])){
     if(($in['version']??0)!=$version)fail('Configuração alterada, recarregue',409);

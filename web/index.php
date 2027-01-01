@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
 <link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=coroa3"></script><script defer src="assets/app.js"></script><script defer src="assets/calibrate.js"></script><script defer src="assets/camera.js"></script><script defer src="assets/geometry.js"></script>
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=coroa3"></script><script defer src="assets/app.js"></script><script defer src="assets/calibrate.js?v=reanalysis1"></script><script defer src="assets/camera.js"></script><script defer src="assets/geometry.js"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -52,6 +52,10 @@
 <div id="analysis" hidden><div id="candidate" class="preview mt-3"></div><p id="result"></p>
 <label class="d-flex gap-2"><input type="checkbox" id="ref" checked> Guardar como referência de calibração</label>
 <button class="btn btn-primary" id="save">Salvar análise</button></div></article>
+<article class="panel mt-3"><h5>Reanalisar fotos salvas</h5>
+<p>Aplica o algoritmo atual às fotos desta caixa usando a calibração atual. As imagens e os horários são preservados. Revisões manuais são mantidas.</p>
+<button id="reanalyze" class="btn btn-outline-primary tech">Reanalisar esta caixa</button>
+<span id="reanalysisStatus" role="status"></span></article>
 <article class="panel mt-3"><h5>Referências</h5><div id="gallery"></div></article></section>
 <section id="alerts" class="panel"><h5>Ocorrências</h5><div id="events"></div></section>
 <section id="camera">
