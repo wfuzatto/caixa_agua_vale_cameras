@@ -198,15 +198,28 @@ function render(){
   }))
  }
  if(page==='alerts'){
-  $('events').replaceChildren(...alerts.map(a=>{
-   let div=document.createElement('div');div.className='d-flex align-items-center gap-3 flex-wrap py-3 border-bottom'
-   div.textContent=a.kind+' • '+date(a.started)+' • '+(a.ended?'Encerrado em '+date(a.ended):'Aberto')
-   if(a.evidence){let link=document.createElement('a');link.href=photo(a.evidence);link.textContent='Foto';link.target='_blank';div.append(link)}
-   if(!a.ack){let b=document.createElement('button');b.className='link';b.textContent='Reconhecer';b.onclick=async()=>{await api('ack',{id:a.id});refresh()};div.append(b)}
-   else div.append('Reconhecido por '+a.ack)
-   return div
-  }))
-  if(!alerts.length)$('events').textContent='Sem ocorrências'
+  const events=$('events')
+  if(!alerts.length){events.textContent='Sem ocorrências';return}
+  const table=document.createElement('table');table.className='table table-bordered table-striped align-middle'
+  const header=table.createTHead().insertRow()
+  for(const title of ['Alerta','Início','Encerramento','Estado','Evidência','Reconhecimento']){
+   const th=document.createElement('th');th.textContent=title;header.append(th)
+  }
+  const body=table.createTBody()
+  for(const a of alerts){
+   const row=body.insertRow()
+   for(const value of [a.kind,date(a.started),a.ended?date(a.ended):'—',a.ended?'Encerrado':'Aberto'])row.insertCell().textContent=value
+   const evidence=row.insertCell()
+   if(a.evidence){const link=document.createElement('a');link.href=photo(a.evidence);link.textContent='Foto';link.target='_blank';evidence.append(link)}else evidence.textContent='—'
+   const cell=row.insertCell()
+   if(a.ack)cell.textContent='Reconhecido por '+a.ack
+   else{
+    const button=document.createElement('button');button.className='link';button.textContent='Reconhecer'
+    button.onclick=async()=>{button.disabled=true;try{await api('ack',{id:a.id});await refresh()}finally{button.disabled=false}}
+    cell.append(button)
+   }
+  }
+  events.className='table-responsive';events.replaceChildren(table)
  }
 }
 function draw(){

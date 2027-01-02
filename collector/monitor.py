@@ -15,7 +15,7 @@ def analyze(pic, regions=None, geometry=None, jet_refs=None, fixed_regions=False
     small=cv2.resize(pic,(480,h),interpolation=cv2.INTER_AREA)
     data=cv2.cvtColor(small,cv2.COLOR_BGR2RGB).tobytes()
     cmd=['node',str(ROOT/'analyze.cjs'),json.dumps([480,h,regions or [],1,geometry or [],jet_refs or [],fixed_regions])]
-    return json.loads(subprocess.check_output(cmd,input=data,timeout=15))
+    return json.loads(subprocess.check_output(cmd,input=data,timeout=15,creationflags=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0))
 
 def encode(pic):
     h,w=pic.shape[:2]
