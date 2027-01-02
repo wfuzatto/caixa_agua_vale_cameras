@@ -150,14 +150,22 @@ if($action==='simulate'){
 if($action==='deletePhoto'){
     if(!$post||!in_array($role,['admin','tecnico'],true))fail('Acesso restrito',403);
     $rid=(int)($in['id']??0);
-    if(!one('SELECT r.id FROM readings r JOIN photos p ON p.reading_id=r.id WHERE r.id=? AND r.tank=? FOR UPDATE',$rid,$id))
-        fail('Foto indisponível',404);
-    if(in_array($rid,array_merge(array_map('intval',$s['geometryRefs']??[]),array_column($s['jetRefs']??[],'id')),true))
-        fail('Foto usada na calibração. Substitua a referência antes de apagar.',409);
-    if(one('SELECT id FROM alerts WHERE tank=? AND evidence=? LIMIT 1',$id,$rid))
-        fail('Foto preservada como evidência de alerta.',409);
+    if(!one('SELECT id FROM readings WHERE id=? AND tank=? FOR UPDATE',$rid,$id))
+        fail('Registro indisponível',404);
+    $level=in_array($rid,array_map('intval',$s['geometryRefs']??[]),true);
+    $jet=in_array($rid,array_column($s['jetRefs']??[],'id'),true);
+    $evidence=one('SELECT id FROM alerts WHERE tank=? AND evidence=? LIMIT 1',$id,$rid);
+    if(($level||$jet||$evidence)&&empty($in['detach']))
+        fail('Foto vinculada à calibração ou a um alerta. Confirme a remoção dos vínculos.',409);
+    if($level||$jet){
+        if($level){$s['geometry']=[];$s['geometryRefs']=[];}
+        if($jet)$s['jetRefs']=[];
+        audit($id,'Calibração ajustada por exclusão de foto',['foto'=>$rid]);
+        sql('UPDATE tanks SET version=version+1,settings=? WHERE id=?',json_encode($s),$id);
+    }
+    if($evidence)sql('UPDATE alerts SET evidence=NULL WHERE tank=? AND evidence=?',$id,$rid);
     sql('DELETE FROM photos WHERE reading_id=?',$rid);
-    audit($id,'Foto apagada',['foto'=>$rid]);
+    audit($id,'Foto apagada',['foto'=>$rid,'calibracao'=>$level||$jet,'evidencia'=>(bool)$evidence]);
     out(['ok'=>true]);
 }
 if(in_array($action,['reanalysisList','reanalyze'],true)){

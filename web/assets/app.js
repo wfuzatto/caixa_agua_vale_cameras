@@ -123,12 +123,18 @@ function inspect(r){
  $('detail').showModal()
 }
 $('deletePhoto').onclick=async()=>{
- if(!confirm('Apagar esta foto? A medição e o histórico serão mantidos.'))return
+ const linked=(state.s.geometryRefs||[]).includes(Number(reviewId))||(state.s.jetRefs||[]).some(r=>r.id==reviewId)
+ const evidence=state.alerts.some(a=>a.evidence==reviewId)
+ const warning=(linked?' A calibração vinculada será removida.':'')+(evidence?' A imagem será removida da evidência do alerta.':'')
+ if(!confirm('Apagar esta foto? A medição e o histórico serão mantidos.'+warning))return
+ $('deletePhoto').disabled=true
  try{
-  await api('deletePhoto',{id:reviewId})
-  $('detail').close();await refresh();notify('Foto apagada')
- }catch(e){notify(e.message)}
+  await api('deletePhoto',{id:reviewId,detach:true})
+  $('detail').close();await refresh(true);notify('Foto apagada')
+ }catch(e){$('deleteStatus').textContent=e.message}
+ finally{$('deletePhoto').disabled=false}
 }
+
 function render(){
  if(state.empty){
   $('account').textContent=state.login;$('crumb').textContent=state.name
