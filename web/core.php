@@ -15,7 +15,7 @@ function audit($tank,$event,$data){
 function defaults(){
     return ['height'=>30,'capacity'=>150000,'diameter'=>0,'critical'=>10,'low'=>25,'high'=>98,
         'zero'=>0,'full'=>30,'tolerance'=>0.9,'interval'=>60,'points'=>[[0.21667,0],[0.87292,30]],'table'=>[],
-        'geometry'=>[],'geometryRefs'=>[],'regions'=>[],'limits'=>[[25,98],[25,98]],'retention'=>30];
+        'jetRefs'=>[],'geometry'=>[],'geometryRefs'=>[],'regions'=>[],'limits'=>[[25,98],[25,98]],'retention'=>30];
 }
 function settings($input){
     if(!is_array($input))fail('Configuração ausente');
@@ -28,6 +28,13 @@ function settings($input){
     if($s['zero']>=$s['full']||$s['full']>$s['height'])fail('O nível de 0% deve ficar abaixo do nível de 100%, dentro da altura da caixa.');
     if($s['height']<=0||$s['capacity']<=0||$s['critical']>=$s['low']||$s['low']>=$s['high']||
        $s['high']>100||$s['interval']<10||$s['interval']>300||$s['retention']<1||$s['tolerance']>100)fail('Confira dimensões, intervalo e limites');
+    $s['jetRefs']??=[];
+    if(!is_array($s['jetRefs'])||!array_is_list($s['jetRefs'])||!in_array(count($s['jetRefs']),[0,2],true))fail('Selecione as duas referências de jato');
+    foreach($s['jetRefs'] as $ref){
+        if(!is_array($ref)||!is_int($ref['id']??null)||$ref['id']<1||!is_array($ref['signature']??null)||count($ref['signature'])!==1024||!array_is_list($ref['signature']))fail('Referência de jato inválida');
+        foreach($ref['signature'] as $v)if(!is_int($v)||$v<0||$v>255)fail('Assinatura inválida');
+    }
+    if(count($s['jetRefs'])===2&&$s['jetRefs'][0]['id']===$s['jetRefs'][1]['id'])fail('Escolha fotos diferentes');
     $s['geometry']??=[];
     $s['geometryRefs']??=[];
     if(!is_array($s['geometryRefs'])||!array_is_list($s['geometryRefs'])||!in_array(count($s['geometryRefs']),[0,2],true))fail('Referências inválidas');

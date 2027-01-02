@@ -9,12 +9,12 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent
 
-def analyze(pic, regions=None, geometry=None):
+def analyze(pic, regions=None, geometry=None, jet_refs=None):
     h,w=pic.shape[:2]
     h=round(480*h/w)
     small=cv2.resize(pic,(480,h),interpolation=cv2.INTER_AREA)
     data=cv2.cvtColor(small,cv2.COLOR_BGR2RGB).tobytes()
-    cmd=['node',str(ROOT/'analyze.cjs'),json.dumps([480,h,regions or [],1,geometry or []])]
+    cmd=['node',str(ROOT/'analyze.cjs'),json.dumps([480,h,regions or [],1,geometry or [],jet_refs or []])]
     return json.loads(subprocess.check_output(cmd,input=data,timeout=15))
 
 def encode(pic):
@@ -38,7 +38,7 @@ def collect(cfg,regions,reader=capture):
     start=int(time.time())
     pic=reader(cfg['source'])
     if pic is None: raise ValueError('Imagem ausente')
-    v=analyze(pic,regions,cfg.get('geometry',[]))
+    v=analyze(pic,regions,cfg.get('geometry',[]),cfg.get('jetRefs',[]))
     return dict(uid=uuid.uuid4().hex,tank=cfg['tank'],ts=start,vision=v,image=encode(pic))
 
 def run(cfg,once=False,reader=capture):
@@ -53,6 +53,7 @@ def run(cfg,once=False,reader=capture):
     regions=cfg.get('regions',[])
     version=None
     geometry=[]
+    jet_refs=[]
     while True:
         t=time.monotonic()
         try:
@@ -61,10 +62,11 @@ def run(cfg,once=False,reader=capture):
             regions=r.json()['regions']
             version=r.json()['version']
             geometry=r.json().get('geometry',[])
+            jet_refs=r.json().get('jetRefs',[])
         except requests.RequestException: pass
         failed=False
         try:
-            record=collect(dict(cfg,geometry=geometry),regions,reader)
+            record=collect(dict(cfg,geometry=geometry,jetRefs=jet_refs),regions,reader)
             if version is not None: record['version']=version
             if 'camera_rev' in cfg:record['camera_rev']=cfg['camera_rev']
             path=queue/(str(record['ts'])+'-'+record['uid']+'.tmp')

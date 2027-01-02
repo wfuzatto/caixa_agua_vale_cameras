@@ -1,4 +1,46 @@
 'use strict'
+let jetDraft=[]
+function setupJetGallery(){
+ jetDraft=(state.s.jetRefs||[]).slice()
+ $('jetGallery').replaceChildren()
+ showJetRefs()
+ $('clearJet').onclick=()=>{jetDraft=[];showJetRefs()}
+}
+function showJetRefs(){
+ for(const [i,id] of ['jetOff','jetOn'].entries()){
+  const el=$(id),ref=jetDraft[i]
+  el.hidden=!ref
+  if(ref)el.src=photo(ref.id);else el.removeAttribute('src')
+ }
+ $('jetStatus').textContent=jetDraft.filter(Boolean).length+' de 2 referências selecionadas. Salve a calibração para aplicar.'
+ for(const b of $('jetGallery').querySelectorAll('button'))b.classList.toggle('chosen',jetDraft[Number(b.dataset.side)]?.id===Number(b.dataset.id))
+}
+function addJetPhoto(p){
+ const card=document.createElement('article'),img=document.createElement('img'),label=document.createElement('small')
+ img.src=photo(p.id);img.loading='lazy';img.alt='Foto '+p.id;card.append(img)
+ label.textContent='Foto '+p.id+' · '+date(p.ts);card.append(label)
+ for(const [i,title] of ['Usar como desligado','Usar como ligado'].entries()){
+  const b=document.createElement('button');b.type='button';b.className='btn btn-sm btn-outline-primary'
+  b.dataset.side=i;b.dataset.id=p.id;b.textContent=title
+  b.onclick=async()=>{
+   const current=tank
+   if(jetDraft[1-i]?.id===Number(p.id))return notify('Escolha duas fotos diferentes.')
+   const pic=new Image();pic.src=photo(p.id)
+   try{
+    await pic.decode()
+    if(current!==tank)return
+    const c=document.createElement('canvas');c.width=480;c.height=Math.round(480*pic.height/pic.width)
+    const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(pic,0,0,c.width,c.height)
+    const rgba=ctx.getImageData(0,0,c.width,c.height).data,rgb=new Uint8Array(c.width*c.height*3)
+    for(let a=0,k=0;a<rgba.length;a+=4){rgb[k++]=rgba[a];rgb[k++]=rgba[a+1];rgb[k++]=rgba[a+2]}
+    jetDraft[i]={id:Number(p.id),signature:jetSignature(rgb,c.width,c.height)}
+    showJetRefs()
+   }catch(e){notify('Não foi possível carregar a referência.')}
+  }
+  card.append(b)
+ }
+ $('jetGallery').append(card)
+}
 // A elipse é marcada na foto de referência, sem depender de anéis na parede.
 function setupLevels(){
  const form=$('config').elements
@@ -7,6 +49,7 @@ function setupLevels(){
  const selectedTank=tank
  const gallery=$('calPhotoGallery')
  gallery.replaceChildren()
+ setupJetGallery()
  function markGallery(){
   for(const button of gallery.querySelectorAll('button')){
    const active=$(button.dataset.side+'Pic').value===button.dataset.id
@@ -111,7 +154,7 @@ function setupLevels(){
   while(tank===selectedTank){
    const {ids,photos}=await api('reanalysisList',{after})
    if(tank!==selectedTank||!ids.length)return
-   photos.forEach(addPhoto)
+   photos.forEach(p=>{addPhoto(p);addJetPhoto(p)})
    markGallery()
    for(const side of ['low','high']){
     const select=$(side+'Pic')

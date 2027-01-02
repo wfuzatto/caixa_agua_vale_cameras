@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
 <link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=galeria1">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=jet1"></script><script defer src="assets/app.js?v=jet1"></script><script defer src="assets/calibrate.js?v=jet1"></script><script defer src="assets/camera.js?v=jet1"></script><script defer src="assets/geometry.js?v=buttons2"></script>
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=jetrefs1"></script><script defer src="assets/app.js?v=jetrefs1"></script><script defer src="assets/calibrate.js?v=jetrefs1"></script><script defer src="assets/camera.js?v=jetrefs1"></script><script defer src="assets/geometry.js?v=jetrefs1"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -110,6 +110,11 @@
 <label>Altura (m) e volume (L) · opcional<textarea name="table" placeholder="0 0&#10;30 150000"></textarea><small>Use uma tabela apenas se o volume variar de forma diferente da proporção da altura. Em branco, o cálculo usa a capacidade total.</small></label>
 <label>Limites de alerta das entradas A e B (%)<textarea name="limits" required></textarea><small>Uma linha por entrada. Em 25 98, o sistema verifica abertura até 25% e fechamento a partir de 98%. Ajuste conforme as boias reais.</small></label></div>
 <p>Nos campos de texto, use dois números separados por espaço em cada linha. Para decimais, use ponto.</p></details>
+<h5>Referências de jato por câmera</h5>
+<p>Escolha uma foto com jato desligado e outra com jato ligado desta câmera. Confira as imagens e salve a calibração.</p>
+<div id="jetGallery" class="cal-photo-gallery"></div>
+<div class="split"><div><h6>Jato desligado</h6><img id="jetOff" class="img-fluid" hidden></div><div><h6>Jato ligado</h6><img id="jetOn" class="img-fluid" hidden></div></div>
+<p id="jetStatus" role="status"></p><button type="button" id="clearJet" class="link">Limpar referências de jato</button>
 <h5>Áreas de detecção das entradas</h5>
 <p>O sistema procura o jato entre a ponta do cano e a superfície em uma única foto. Para identificar as entradas A e B, marque um trecho do caminho de cada jato. Confira o enquadramento com as saídas abertas e fechadas.</p>
 <div class="d-flex flex-wrap gap-2 mb-3"><select id="pick" aria-label="Referência"></select><select id="which" aria-label="Entrada"><option value="0">Entrada A</option><option value="1">Entrada B</option></select>

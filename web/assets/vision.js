@@ -143,7 +143,39 @@ function deepBoundary(gray,texture,w,h,rays,seed){
  return best&&best.score>.42?best:null
 }
 
-async function inspectTank(rgb,w,h,regions=[],geometry=[]){
+// Assinatura reduzida em tons de cinza, normalizada para exposição.
+function jetSignature(rgb,w,h){
+ const n=32,values=[]
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  let sum=0,count=0
+  for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+   const px=Math.min(w-1,Math.floor((x+(i+.5)/4)*w/n))
+   const py=Math.min(h-1,Math.floor((y+(j+.5)/4)*h/n)),p=(py*w+px)*3
+   sum+=.299*rgb[p]+.587*rgb[p+1]+.114*rgb[p+2];count++
+  }
+  values.push(sum/count)
+ }
+ const mean=values.reduce((a,b)=>a+b,0)/values.length
+ const sd=Math.sqrt(values.reduce((a,b)=>a+(b-mean)**2,0)/values.length)||1
+ return values.map(v=>Math.round(Math.max(0,Math.min(255,128+40*(v-mean)/sd))))
+}
+function compareJet(rgb,w,h,refs){
+ if(!refs||refs.length!==2||refs.some(r=>!r||r.signature?.length!==1024))return null
+ const [off,on]=refs.map(r=>r.signature),sample=jetSignature(rgb,w,h)
+ const indices=off.map((v,i)=>i).sort((a,b)=>Math.abs(on[b]-off[b])-Math.abs(on[a]-off[a])).slice(0,64)
+ let a=0,b=0,weight=0
+ for(const i of indices){
+  const delta=on[i]-off[i],z=Math.abs(delta)
+  if(z<8)continue
+  weight+=z;a+=z*Math.abs(sample[i]-off[i]);b+=z*Math.abs(sample[i]-on[i])
+ }
+ if(!weight)return null
+ a/=weight;b/=weight
+ const separation=indices.reduce((s,i)=>s+Math.abs(on[i]-off[i]),0)/indices.length
+ if(separation<12||Math.min(a,b)>separation*.65||Math.abs(a-b)<separation*.2)return null
+ return {active:b<a,confidence:+(Math.abs(a-b)/separation).toFixed(3)}
+}
+async function inspectTank(rgb,w,h,regions=[],geometry=[],jetRefs=[]){
  const {cv}=await visionReady
  const n=w*h,gray=new Uint8Array(n)
  let chroma=0,sum=0,sq=0,clipped=0
@@ -163,7 +195,12 @@ async function inspectTank(rgb,w,h,regions=[],geometry=[]){
   focus+=l*l
  }
  quality.focus=+(focus/n).toFixed(1)
- const invalid=reason=>{quality.visibility='insuficiente';return {size:null,reason,quality,flow:null,jets:[null,null],regions}}
+ const invalid=reason=>{
+  quality.visibility='insuficiente'
+  const ref=sd>=3&&clipped/n<=.985?compareJet(rgb,w,h,jetRefs):null
+  if(ref)quality.jetReferenceConfidence=ref.confidence
+  return {size:null,reason,quality,flow:ref?ref.active:null,jets:[null,null],regions}
+ }
  if(sd<3||clipped/n>.985){quality.imageMode=mode;quality.mode='visibilidade insuficiente';return invalid('Visibilidade insuficiente · contraste global')}
  quality.visibility='analisável'
  let mats=[]
@@ -181,7 +218,13 @@ async function inspectTank(rgb,w,h,regions=[],geometry=[]){
   const finish=(cx,cy,rx,ry,quality)=>{
    const result={size:+(2*rx/w).toFixed(5),cx:cx/w,cy:cy/h,
     top:Math.max(0,(cy-ry)/h),bottom:Math.min(1,(cy+ry)/h),quality,regions,reason:null,algorithm:2}
-   return Object.assign(result,inspectJet(gray,w,h,result,regions))
+   const jet=inspectJet(gray,w,h,result,regions)
+   const ref=compareJet(rgb,w,h,jetRefs)
+   if(ref){
+    result.quality.jetReferenceConfidence=ref.confidence
+    jet.flow=ref.active
+   }
+   return Object.assign(result,jet)
   }
   const water=waterBoundary(gray,w,h)
   if(water){
@@ -386,4 +429,4 @@ function inspectJet(gray,w,h,v,regions=[]){
 }
 
 
-if(typeof module!=='undefined')module.exports={inspectTank,inspectJet,visionReady,describeBoundary}
+if(typeof module!=='undefined')module.exports={jetSignature,compareJet,inspectTank,inspectJet,visionReady,describeBoundary}

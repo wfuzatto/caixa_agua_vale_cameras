@@ -21,7 +21,7 @@ $('file').onchange=async()=>{
  const rgba=ctx.getImageData(0,0,480,canvas.height).data
  const rgb=new Uint8Array(480*canvas.height*3)
  for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]}
- const vision=await inspectTank(rgb,480,canvas.height,state.s.regions,state.s.geometry||[])
+ const vision=await inspectTank(rgb,480,canvas.height,state.s.regions,state.s.geometry||[],state.s.jetRefs||[])
  scale(Math.min(960,input.width))
  const src=canvas.toDataURL('image/jpeg',.82)
  input.close()
@@ -64,7 +64,7 @@ $('reanalyze').onclick=async()=>{
      ctx.drawImage(img,0,0,c.width,c.height);img.close()
      const rgba=ctx.getImageData(0,0,c.width,c.height).data,rgb=new Uint8Array(c.width*c.height*3)
      for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]}
-     const vision=await inspectTank(rgb,c.width,c.height,state.s.regions,state.s.geometry||[])
+     const vision=await inspectTank(rgb,c.width,c.height,state.s.regions,state.s.geometry||[],state.s.jetRefs||[])
      const result=await api('reanalyze',{id,version,vision})
      if(result.skipped)skipped++;else done++
     }catch(e){failed++}
@@ -79,7 +79,7 @@ $('reanalyze').onclick=async()=>{
 $('inputs').innerHTML=Object.entries(fields).map(([key,title])=>`<label>${title}<input type="number" min="0" step="any" name="${key}" required></label>`).join('')
 function configuration(){
  const form=$('config').elements
- for(const [k,v] of Object.entries(state.s))if(!['regions','geometry','geometryRefs'].includes(k))form[k].value=Array.isArray(v)?v.map(r=>r.join(' ')).join('\n'):v
+ for(const [k,v] of Object.entries(state.s))if(!['regions','geometry','geometryRefs','jetRefs'].includes(k))form[k].value=Array.isArray(v)?v.map(r=>r.join(' ')).join('\n'):v
  form.zero.value=state.s.zero??0
  form.full.value=state.s.full??state.s.height
  setupLevels()
@@ -132,7 +132,8 @@ $('zones').onpointermove=e=>{
 $('zones').onpointerup=$('zones').onpointercancel=()=>{startPoint=null}
 $('config').onsubmit=async e=>{
  e.preventDefault()
- const data=new FormData($('config')),settings={regions,geometry,geometryRefs}
+ if(jetDraft.length&&(!jetDraft[0]||!jetDraft[1]))return notify('Selecione as duas fotos de jato ou limpe as referências.')
+ const data=new FormData($('config')),settings={regions,geometry,geometryRefs,jetRefs:jetDraft}
  for(const [k,v] of data)settings[k]=(k in fields||k==='zero'||k==='full')?Number(v):v.trim()?v.trim().split(/\n+/).map(r=>r.trim().split(/\s+/).map(Number)):[]
  if(settings.diameter>0&&!settings.table.length){
   const physical=Math.PI*settings.diameter**2/4*settings.height*1000

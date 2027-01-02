@@ -152,7 +152,7 @@ if($action==='deletePhoto'){
     $rid=(int)($in['id']??0);
     if(!one('SELECT r.id FROM readings r JOIN photos p ON p.reading_id=r.id WHERE r.id=? AND r.tank=? FOR UPDATE',$rid,$id))
         fail('Foto indisponível',404);
-    if(in_array($rid,array_map('intval',$s['geometryRefs']??[]),true))
+    if(in_array($rid,array_merge(array_map('intval',$s['geometryRefs']??[]),array_column($s['jetRefs']??[],'id')),true))
         fail('Foto usada na calibração. Substitua a referência antes de apagar.',409);
     if(one('SELECT id FROM alerts WHERE tank=? AND evidence=? LIMIT 1',$id,$rid))
         fail('Foto preservada como evidência de alerta.',409);
@@ -194,11 +194,11 @@ if(in_array($action,['reanalysisList','reanalyze'],true)){
     sql('UPDATE readings SET vision=?,height=?,liters=?,pct=?,reason=?,version=? WHERE id=?',json_encode($v),$h,$l,$pct,$why,$version,$rid);
     out(['ok'=>true]);
 }
-if($action==='regions')out(['regions'=>$s['regions'],'geometry'=>$s['geometry']??[],'version'=>$version]);
+if($action==='regions')out(['regions'=>$s['regions'],'geometry'=>$s['geometry']??[],'jetRefs'=>$s['jetRefs']??[],'version'=>$version]);
 if($action==='config'&&in_array($role,['admin','tecnico'])){
     if(($in['version']??0)!=$version)fail('Configuração alterada, recarregue',409);
     $next=settings($in['settings']??null);
-    foreach($next['geometryRefs'] as $rid){
+    foreach(array_merge($next['geometryRefs'],array_column($next['jetRefs'],'id')) as $rid){
         if(!one("SELECT r.id FROM readings r JOIN photos p ON p.reading_id=r.id WHERE r.id=? AND r.tank=?",$rid,$id))
             fail('Foto de calibração indisponível');
     }
@@ -269,7 +269,7 @@ if($action==='save'&&$role!=='operador'){
     if($source!=='referencia'){
         evaluate($id,$s,recent($id,$version),$now);
         if(random_int(1,30)===1 || $source==='manual'){
-            $protected=array_map('intval',$s['geometryRefs']??[]);
+            $protected=array_merge(array_map('intval',$s['geometryRefs']??[]),array_column($s['jetRefs']??[],'id'));
             $keep=$protected?' AND r.id NOT IN ('.implode(',',$protected).')':'';
             sql("DELETE f FROM photos f JOIN readings r ON f.reading_id=r.id LEFT JOIN alerts a ON a.evidence=r.id
               WHERE r.tank=? AND r.ts<? AND r.source<>'referencia' AND a.id IS NULL

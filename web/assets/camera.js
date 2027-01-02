@@ -77,7 +77,7 @@ cam.onsubmit=async e=>{
    const rgba=ctx.getImageData(0,0,canvas.width,canvas.height).data
    const rgb=new Uint8Array(canvas.width*canvas.height*3)
    for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]}
-   const vision=await inspectTank(rgb,canvas.width,canvas.height,state.s.regions,state.s.geometry||[])
+   const vision=await inspectTank(rgb,canvas.width,canvas.height,state.s.regions,state.s.geometry||[],state.s.jetRefs||[])
    $('camView').innerHTML=frame({photo:1,src:img.src,vision})
    $('camView').querySelector('.frame').style.height='100%'
    $('bridge').textContent='● Coletor online';$('bridge').className='text-success'
@@ -136,7 +136,7 @@ $('simFile').onchange=async()=>{
   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,c.width,c.height);img.close()
   const rgba=ctx.getImageData(0,0,c.width,c.height).data,rgb=new Uint8Array(c.width*c.height*3)
   for(let a=0,b=0;a<rgba.length;a+=4){rgb[b++]=rgba[a];rgb[b++]=rgba[a+1];rgb[b++]=rgba[a+2]}
-  const v=await inspectTank(rgb,c.width,c.height,state.s.regions,state.s.geometry||[])
+  const v=await inspectTank(rgb,c.width,c.height,state.s.regions,state.s.geometry||[],state.s.jetRefs||[])
   if(run!==simulation||tank!==currentTank)return
   $('simView').innerHTML=frame({photo:1,src:c.toDataURL('image/jpeg',.9),vision:v})
   $('simView').hidden=false;$('simClear').hidden=false
