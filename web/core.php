@@ -148,6 +148,7 @@ function evaluate($id,$s,$rows,$now){
     };
     if($first&&!$stale){
         $conditions['Leitura indisponível']=$check(3,fn($r)=>$r['pct']===null);
+        $conditions['Risco de vazamento']=$check(2,fn($r)=>$r['pct']===null?null:(float)$r['pct']>=100);
         foreach(['Reserva crítica'=>'critical','Reserva baixa'=>'low','Nível alto'=>'high'] as $name=>$key)
             $conditions[$name]=$check(2,fn($r)=>$r['pct']===null?null:($key==='high'?$r['pct']>=$s[$key]:$r['pct']<=$s[$key]));
         foreach($s['limits'] as $i=>[$lo,$hi]){
