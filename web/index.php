@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
-<link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=galeria1">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=fixed4"></script><script defer src="assets/app.js?v=fixed4"></script><script defer src="assets/calibrate.js?v=fixed4"></script><script defer src="assets/camera.js?v=fixed4"></script><script defer src="assets/geometry.js?v=fixed4"></script>
+<link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=selection5">
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=selection5"></script><script defer src="assets/app.js?v=selection5"></script><script defer src="assets/calibrate.js?v=selection5"></script><script defer src="assets/camera.js?v=selection5"></script><script defer src="assets/geometry.js?v=selection5"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -114,7 +114,6 @@
 <h5>Referências de jato por câmera</h5>
 <p>Escolha uma foto com jato desligado e outra com jato ligado desta câmera. Confira as imagens e salve a calibração.</p>
 <div id="jetGallery" class="cal-photo-gallery"></div>
-<div class="split"><div><h6>Jato desligado</h6><img id="jetOff" class="img-fluid" hidden></div><div><h6>Jato ligado</h6><img id="jetOn" class="img-fluid" hidden></div></div>
 <p id="jetStatus" role="status"></p><button type="button" id="clearJet" class="link">Limpar referências de jato</button>
 <h5>Áreas de detecção das entradas</h5>
 <p>O sistema procura o jato entre a ponta do cano e a superfície em uma única foto. Marque cada saída A e B uma única vez na imagem da câmera. As áreas permanecem fixas em todas as fotos desta câmera. O seletor abaixo serve apenas para conferir outras fotos.</p>

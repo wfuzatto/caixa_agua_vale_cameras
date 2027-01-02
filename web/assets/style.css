@@ -81,3 +81,5 @@ dialog::backdrop{background:#041829aa}
 .cal-photo-gallery .chosen{background:#087ad9;color:white}
 @media(max-width:1100px){.metrics,.fields{grid-template-columns:1fr 1fr}aside{width:185px;padding:25px 8px}main{margin-left:185px;padding:24px 16px}.panel{padding:15px}.gauge{gap:12px}}
 @media(max-width:900px){aside{position:static;width:100%;padding:14px 15px 7px}aside small{display:none}.brand{margin:0 0 12px}.account{position:absolute;top:12px;right:10px;padding:0;border:0}nav{display:grid;grid-template-columns:repeat(3,1fr)}nav button{width:auto;white-space:nowrap;padding:8px 4px;font-size:12px;text-align:center}nav svg{display:none}main{margin:0;padding:18px 12px}.split,#comparison{grid-template-columns:1fr}.metrics,.split,.fields,#gallery{gap:10px}.metrics .panel{padding:13px}#gallery{grid-template-columns:1fr 1fr}.fields{grid-template-columns:1fr}h2{font-size:25px}#tank{max-width:48vw}.btn{padding:9px 12px}.preview{height:250px}.metrics strong{font-size:22px}#clock{font-size:12px}}
+
+.cal-photo-gallery .btn.chosen,.cal-photo-gallery .btn.chosen:hover{background:#087ad9;border-color:#087ad9;color:#fff}

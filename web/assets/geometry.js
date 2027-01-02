@@ -7,13 +7,14 @@ function setupJetGallery(){
  $('clearJet').onclick=()=>{jetDraft=[];showJetRefs()}
 }
 function showJetRefs(){
- for(const [i,id] of ['jetOff','jetOn'].entries()){
-  const el=$(id),ref=jetDraft[i]
-  el.hidden=!ref
-  if(ref)el.src=photo(ref.id);else el.removeAttribute('src')
+ const off=jetDraft[0],on=jetDraft[1]
+ $('jetStatus').textContent='Desligado: '+(off?'Foto '+off.id:'não selecionado')+' · Ligado: '+(on?'Foto '+on.id:'não selecionado')+' · Salve a calibração para aplicar.'
+ for(const b of $('jetGallery').querySelectorAll('button')){
+  const chosen=jetDraft[Number(b.dataset.side)]?.id===Number(b.dataset.id)
+  b.classList.toggle('chosen',chosen)
+  b.setAttribute('aria-pressed',String(chosen))
+  b.textContent=chosen?'Selecionado':Number(b.dataset.side)===0?'Usar como desligado':'Usar como ligado'
  }
- $('jetStatus').textContent=jetDraft.filter(Boolean).length+' de 2 referências selecionadas. Salve a calibração para aplicar.'
- for(const b of $('jetGallery').querySelectorAll('button'))b.classList.toggle('chosen',jetDraft[Number(b.dataset.side)]?.id===Number(b.dataset.id))
 }
 function addJetPhoto(p){
  const card=document.createElement('article'),img=document.createElement('img'),label=document.createElement('small')
@@ -40,6 +41,7 @@ function addJetPhoto(p){
   card.append(b)
  }
  $('jetGallery').append(card)
+ showJetRefs()
 }
 // A elipse é marcada na foto de referência, sem depender de anéis na parede.
 function setupLevels(){
