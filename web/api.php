@@ -180,7 +180,7 @@ if(in_array($action,['reanalysisList','reanalyze'],true)){
         foreach(['size','cx','cy','top','bottom'] as $k)
             if(!is_numeric($v[$k]??null)||$v[$k]<0||$v[$k]>1)fail('Geometria inválida');
     }
-    $v=array_intersect_key($v,array_flip(['size','cx','cy','top','bottom','reason','jets','flow','regions','quality','algorithm']));
+    $v=array_intersect_key($v,array_flip(['size','cx','cy','top','bottom','reason','jets','flow','regions','fixedRegions','quality','algorithm']));
     $ref=array_search($rid,array_map('intval',$s['geometryRefs']??[]),true);
     if($ref!==false&&isset($s['geometry'][$ref])){
         $g=$s['geometry'][$ref];$v['size']=$g[2];$v['cx']=$g[0];$v['cy']=$g[1];
@@ -194,7 +194,7 @@ if(in_array($action,['reanalysisList','reanalyze'],true)){
     sql('UPDATE readings SET vision=?,height=?,liters=?,pct=?,reason=?,version=? WHERE id=?',json_encode($v),$h,$l,$pct,$why,$version,$rid);
     out(['ok'=>true]);
 }
-if($action==='regions')out(['regions'=>$s['regions'],'geometry'=>$s['geometry']??[],'jetRefs'=>$s['jetRefs']??[],'version'=>$version]);
+if($action==='regions')out(['regions'=>$s['regions'],'geometry'=>$s['geometry']??[],'jetRefs'=>$s['jetRefs']??[],'fixedRegions'=>$s['fixedRegions']??false,'version'=>$version]);
 if($action==='config'&&in_array($role,['admin','tecnico'])){
     if(($in['version']??0)!=$version)fail('Configuração alterada, recarregue',409);
     $next=settings($in['settings']??null);
@@ -237,7 +237,7 @@ if($action==='save'&&$role!=='operador'){
     if(!is_array($v)||!array_key_exists('size',$v)||count($v['jets']??[])!==2||strlen(json_encode($v))>1000)fail('Análise inválida');
     foreach([$v['flow']??null,...$v['jets']] as $b)if($b!==null&&!is_bool($b))fail('Estado inválido');
     if(!array_is_list($v['jets'])||!array_key_exists('flow',$v)||!is_string($v['reason']??'')||strlen($v['reason']??'')>155)fail('Campos inválidos');
-    $v=array_intersect_key($v,array_flip(['size','cx','cy','top','bottom','reason','jets','flow','regions','quality','algorithm']));
+    $v=array_intersect_key($v,array_flip(['size','cx','cy','top','bottom','reason','jets','flow','regions','fixedRegions','quality','algorithm']));
     if(isset($v['regions'])){
         if(!is_array($v['regions'])||count($v['regions'])>2)fail('Regiões inválidas');
         foreach($v['regions'] as $box){

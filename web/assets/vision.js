@@ -175,7 +175,7 @@ function compareJet(rgb,w,h,refs){
  if(separation<12||Math.min(a,b)>separation*.65||Math.abs(a-b)<separation*.2)return null
  return {active:b<a,confidence:+(Math.abs(a-b)/separation).toFixed(3)}
 }
-async function inspectTank(rgb,w,h,regions=[],geometry=[],jetRefs=[]){
+async function inspectTank(rgb,w,h,regions=[],geometry=[],jetRefs=[],fixedRegions=false){
  const {cv}=await visionReady
  const n=w*h,gray=new Uint8Array(n)
  let chroma=0,sum=0,sq=0,clipped=0
@@ -218,7 +218,11 @@ async function inspectTank(rgb,w,h,regions=[],geometry=[],jetRefs=[]){
   const finish=(cx,cy,rx,ry,quality)=>{
    const result={size:+(2*rx/w).toFixed(5),cx:cx/w,cy:cy/h,
     top:Math.max(0,(cy-ry)/h),bottom:Math.min(1,(cy+ry)/h),quality,regions,reason:null,algorithm:2}
-   const jet=inspectJet(gray,w,h,result,regions)
+   const areas=fixedRegions?regions.map(([l,t,r,b])=>[
+    (l-result.cx)/result.size,(t-result.cy)*h/(result.size*w),
+    (r-result.cx)/result.size,(b-result.cy)*h/(result.size*w)]):regions
+   result.regions=regions;result.fixedRegions=fixedRegions
+   const jet=inspectJet(gray,w,h,result,areas)
    const ref=compareJet(rgb,w,h,jetRefs)
    if(ref){
     result.quality.jetReferenceConfidence=ref.confidence

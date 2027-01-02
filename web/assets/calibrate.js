@@ -1,5 +1,5 @@
 'use strict'
-let pending,regions=[],geometry=[],geometryRefs=[],selected,img,startPoint
+let regionSpace=true,pending,regions=[],geometry=[],geometryRefs=[],selected,img,startPoint
 function clearPhoto(){
  pending=null;$('analysis').hidden=true;$('file').value='';$('ref').checked=true
 }
@@ -21,7 +21,7 @@ $('file').onchange=async()=>{
  const rgba=ctx.getImageData(0,0,480,canvas.height).data
  const rgb=new Uint8Array(480*canvas.height*3)
  for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]}
- const vision=await inspectTank(rgb,480,canvas.height,state.s.regions,state.s.geometry||[],state.s.jetRefs||[])
+ const vision=await inspectTank(rgb,480,canvas.height,state.s.regions,state.s.geometry||[],state.s.jetRefs||[],state.s.fixedRegions||false)
  scale(Math.min(960,input.width))
  const src=canvas.toDataURL('image/jpeg',.82)
  input.close()
@@ -64,7 +64,7 @@ $('reanalyze').onclick=async()=>{
      ctx.drawImage(img,0,0,c.width,c.height);img.close()
      const rgba=ctx.getImageData(0,0,c.width,c.height).data,rgb=new Uint8Array(c.width*c.height*3)
      for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]}
-     const vision=await inspectTank(rgb,c.width,c.height,state.s.regions,state.s.geometry||[],state.s.jetRefs||[])
+     const vision=await inspectTank(rgb,c.width,c.height,state.s.regions,state.s.geometry||[],state.s.jetRefs||[],state.s.fixedRegions||false)
      const result=await api('reanalyze',{id,version,vision})
      if(result.skipped)skipped++;else done++
     }catch(e){failed++}
@@ -79,13 +79,14 @@ $('reanalyze').onclick=async()=>{
 $('inputs').innerHTML=Object.entries(fields).map(([key,title])=>`<label>${title}<input type="number" min="0" step="any" name="${key}" required></label>`).join('')
 function configuration(){
  const form=$('config').elements
- for(const [k,v] of Object.entries(state.s))if(!['regions','geometry','geometryRefs','jetRefs'].includes(k))form[k].value=Array.isArray(v)?v.map(r=>r.join(' ')).join('\n'):v
+ for(const [k,v] of Object.entries(state.s))if(!['regions','geometry','geometryRefs','jetRefs','fixedRegions'].includes(k))form[k].value=Array.isArray(v)?v.map(r=>r.join(' ')).join('\n'):v
  form.zero.value=state.s.zero??0
  form.full.value=state.s.full??state.s.height
  setupLevels()
  geometry=(state.s.geometry||[]).map(g=>g.slice())
  geometryRefs=(state.s.geometryRefs||[]).slice()
- regions=state.s.regions.slice()
+ regions=state.s.regions.map(row=>row.slice())
+ regionSpace=!!state.s.fixedRegions||!regions.length
  $('pick').replaceChildren(...state.refs.filter(r=>r.photo&&(r.vision.size||geometryRefs.includes(Number(r.id)))).map(r=>new Option('Foto '+r.id,r.id)))
  loadReference()
 }
@@ -95,10 +96,17 @@ function loadReference(){
  if(selected&&g)selected={...selected,vision:{...selected.vision,cx:g[0],cy:g[1],size:g[2]}}
  $('zones').hidden=!selected
  if(!selected){$('zoneStatus').textContent='Adicione uma referência para marcar as entradas.';return}
- img=new Image();img.onload=paint;img.src=photo(selected.id)
+ img=new Image();img.onload=()=>{
+  if(!regionSpace&&selected?.vision?.size){
+   const v=selected.vision,ratio=img.naturalWidth/img.naturalHeight
+   regions=regions.map(([l,t,r,b])=>[v.cx+v.size*l,v.cy+v.size*t*ratio,v.cx+v.size*r,v.cy+v.size*b*ratio].map(q=>Math.max(0,Math.min(1,q))))
+   regionSpace=true
+  }
+  paint()
+ };img.src=photo(selected.id)
 }
 $('pick').onchange=loadReference
-$('clearRegions').onclick=()=>{regions=[];paint()}
+$('clearRegions').onclick=()=>{regions=[];regionSpace=true;paint()}
 function paint(){
  if(!selected||!img.naturalWidth)return
  const c=$('zones'),ctx=c.getContext('2d'),v=selected.vision
@@ -113,14 +121,14 @@ function paint(){
  }
  regions.forEach(([x,y,r,b],i)=>{
   ctx.strokeStyle=ctx.fillStyle=i?'#ffbe4a':'#27ffeb';ctx.lineWidth=4;ctx.font='bold 28px Arial'
-  ctx.strokeRect(v.cx*c.width+x*d,v.cy*c.height+y*d,(r-x)*d,(b-y)*d)
-  ctx.fillText(i?'B':'A',v.cx*c.width+x*d,v.cy*c.height+y*d-5)
+  ctx.strokeRect(x*c.width,y*c.height,(r-x)*c.width,(b-y)*c.height)
+  ctx.fillText(i?'B':'A',x*c.width,y*c.height-5)
  })
  $('zoneStatus').textContent=regions.length+' de 2 entradas delimitadas'
 }
 function position(e){
  const box=$('zones').getBoundingClientRect(),v=selected.vision
- return [((e.clientX-box.left)/box.width-v.cx)/v.size,((e.clientY-box.top)-box.height*v.cy)/(v.size*box.width)].map(x=>+Math.max(-1,Math.min(1,x)).toFixed(4))
+ return [(e.clientX-box.left)/box.width,(e.clientY-box.top)/box.height].map(x=>+Math.max(0,Math.min(1,x)).toFixed(4))
 }
 $('zones').onpointerdown=e=>{startPoint=position(e);$('zones').setPointerCapture(e.pointerId)}
 $('zones').onpointermove=e=>{
@@ -132,8 +140,9 @@ $('zones').onpointermove=e=>{
 $('zones').onpointerup=$('zones').onpointercancel=()=>{startPoint=null}
 $('config').onsubmit=async e=>{
  e.preventDefault()
+ if(!regionSpace)return notify('Abra uma foto de referência para converter as áreas antigas ou limpe as áreas.')
  if(jetDraft.length&&(!jetDraft[0]||!jetDraft[1]))return notify('Selecione as duas fotos de jato ou limpe as referências.')
- const data=new FormData($('config')),settings={regions,geometry,geometryRefs,jetRefs:jetDraft}
+ const data=new FormData($('config')),settings={regions,geometry,geometryRefs,jetRefs:jetDraft,fixedRegions:true}
  for(const [k,v] of data)settings[k]=(k in fields||k==='zero'||k==='full')?Number(v):v.trim()?v.trim().split(/\n+/).map(r=>r.trim().split(/\s+/).map(Number)):[]
  if(settings.diameter>0&&!settings.table.length){
   const physical=Math.PI*settings.diameter**2/4*settings.height*1000

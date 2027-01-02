@@ -15,7 +15,7 @@ function audit($tank,$event,$data){
 function defaults(){
     return ['height'=>30,'capacity'=>150000,'diameter'=>0,'critical'=>10,'low'=>25,'high'=>98,
         'zero'=>0,'full'=>30,'tolerance'=>0.9,'interval'=>60,'points'=>[[0.21667,0],[0.87292,30]],'table'=>[],
-        'jetRefs'=>[],'geometry'=>[],'geometryRefs'=>[],'regions'=>[],'limits'=>[[25,98],[25,98]],'retention'=>30];
+        'fixedRegions'=>false,'jetRefs'=>[],'geometry'=>[],'geometryRefs'=>[],'regions'=>[],'limits'=>[[25,98],[25,98]],'retention'=>30];
 }
 function settings($input){
     if(!is_array($input))fail('Configuração ausente');
@@ -28,6 +28,7 @@ function settings($input){
     if($s['zero']>=$s['full']||$s['full']>$s['height'])fail('O nível de 0% deve ficar abaixo do nível de 100%, dentro da altura da caixa.');
     if($s['height']<=0||$s['capacity']<=0||$s['critical']>=$s['low']||$s['low']>=$s['high']||
        $s['high']>100||$s['interval']<10||$s['interval']>300||$s['retention']<1||$s['tolerance']>100)fail('Confira dimensões, intervalo e limites');
+    $s['fixedRegions']=(bool)($s['fixedRegions']??false);
     $s['jetRefs']??=[];
     if(!is_array($s['jetRefs'])||!array_is_list($s['jetRefs'])||!in_array(count($s['jetRefs']),[0,2],true))fail('Selecione as duas referências de jato');
     foreach($s['jetRefs'] as $ref){
@@ -59,7 +60,7 @@ function settings($input){
     }
     if(count($s['regions'])>2||count($s['limits'])!==2)fail('Confira as duas entradas');
     foreach($s['limits'] as [$a,$b])if($a<0||$a>=$b||$b>100)fail('Limites das boias inválidos');
-    foreach($s['regions'] as [$a,$b,$c,$d])if($a>=$c||$b>=$d||min($a,$b)<-1||max($c,$d)>1)fail('Região inválida');
+    foreach($s['regions'] as [$a,$b,$c,$d])if($a>=$c||$b>=$d||min($a,$b)<($s['fixedRegions']?0:-1)||max($c,$d)>1)fail('Região inválida');
     foreach(['points','table'] as $k){
         $p=$s[$k]; if(!$p&&$k==='table')continue;
         if(count($p)<2)fail('Inclua ao menos dois pontos');

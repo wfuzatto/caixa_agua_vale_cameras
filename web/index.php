@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
 <link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=galeria1">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=photos3"></script><script defer src="assets/app.js?v=photos3"></script><script defer src="assets/calibrate.js?v=photos3"></script><script defer src="assets/camera.js?v=photos3"></script><script defer src="assets/geometry.js?v=photos3"></script>
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=fixed4"></script><script defer src="assets/app.js?v=fixed4"></script><script defer src="assets/calibrate.js?v=fixed4"></script><script defer src="assets/camera.js?v=fixed4"></script><script defer src="assets/geometry.js?v=fixed4"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -117,7 +117,7 @@
 <div class="split"><div><h6>Jato desligado</h6><img id="jetOff" class="img-fluid" hidden></div><div><h6>Jato ligado</h6><img id="jetOn" class="img-fluid" hidden></div></div>
 <p id="jetStatus" role="status"></p><button type="button" id="clearJet" class="link">Limpar referências de jato</button>
 <h5>Áreas de detecção das entradas</h5>
-<p>O sistema procura o jato entre a ponta do cano e a superfície em uma única foto. Para identificar as entradas A e B, marque um trecho do caminho de cada jato. Confira o enquadramento com as saídas abertas e fechadas.</p>
+<p>O sistema procura o jato entre a ponta do cano e a superfície em uma única foto. Marque cada saída A e B uma única vez na imagem da câmera. As áreas permanecem fixas em todas as fotos desta câmera. O seletor abaixo serve apenas para conferir outras fotos.</p>
 <div class="d-flex flex-wrap gap-2 mb-3"><select id="pick" aria-label="Referência"></select><select id="which" aria-label="Entrada"><option value="0">Entrada A</option><option value="1">Entrada B</option></select>
 <button type="button" class="link" id="clearRegions">Limpar áreas</button></div>
 <canvas id="zones"></canvas><p id="zoneStatus"></p>

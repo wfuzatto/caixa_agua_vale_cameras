@@ -82,8 +82,8 @@ function paintJets(img){
  svg.replaceChildren()
  boxes.forEach(([l,t,r,b],i)=>{
   const clamp=n=>Math.max(0,Math.min(100,n))
-  const x=clamp(100*(v.cx+v.size*l)),y=clamp(100*(v.cy+v.size*t*ratio))
-  const right=clamp(100*(v.cx+v.size*r)),bottom=clamp(100*(v.cy+v.size*b*ratio))
+  const x=clamp(100*(v.fixedRegions&&configured?l:v.cx+v.size*l)),y=clamp(100*(v.fixedRegions&&configured?t:v.cy+v.size*t*ratio))
+  const right=clamp(100*(v.fixedRegions&&configured?r:v.cx+v.size*r)),bottom=clamp(100*(v.fixedRegions&&configured?b:v.cy+v.size*b*ratio))
   if(right<=x||bottom<=y)return
   const status=configured?v.jets[i]:v.flow
   const color=status===true?'#4dffae':status===false?'#ffd166':'#ffb454'
