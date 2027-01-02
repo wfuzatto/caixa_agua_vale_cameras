@@ -301,6 +301,22 @@ if($action==='state'){
     if($since>=$until)fail('Período inválido');
     $history=sql("SELECT $cols FROM readings r WHERE tank=? AND source<>'referencia' AND ts BETWEEN ? AND ? ORDER BY ts DESC,id DESC LIMIT 45000",$id,$since,$until)->fetchAll();
     $refs=sql("SELECT $cols FROM readings r WHERE tank=? AND source='referencia' ORDER BY id DESC LIMIT 50",$id)->fetchAll();
+    // Exibir os extremos calibrados como prévias, preservando o histórico operacional.
+    foreach($refs as &$ref){
+        $idx=array_search((int)$ref['id'],array_map('intval',$s['geometryRefs']??[]),true);
+        if($idx===false||empty($s['geometry'][$idx]))continue;
+        $g=$s['geometry'][$idx];
+        [$ref['height'],$ref['liters'],$ref['pct'],$ref['reason']]=measure((float)$g[2],$s);
+        $v=json_decode($ref['vision'],true)?:[];
+        $v['size']=$g[2];$v['cx']=$g[0];$v['cy']=$g[1];
+        $dim=one('SELECT image FROM photos WHERE reading_id=?',$ref['id']);
+        if($dim&&($d=getimagesizefromstring($dim['image']))){
+            $ry=$g[3]*$d[0]/$d[1];
+            $v['top']=max(0,$g[1]-$ry);$v['bottom']=min(1,$g[1]+$ry);
+        }
+        $ref['vision']=json_encode($v);
+    }
+    unset($ref);
     $last=one("SELECT $cols FROM readings r WHERE tank=? AND source<>'referencia' ORDER BY ts DESC,id DESC LIMIT 1",$id);
     $valid=one("SELECT $cols FROM readings r WHERE tank=? AND version=? AND source<>'referencia' AND pct IS NOT NULL ORDER BY ts DESC,id DESC LIMIT 1",$id,$version);
     $alerts=sql('SELECT * FROM alerts WHERE tank=? ORDER BY ended IS NULL DESC,id DESC LIMIT 100',$id)->fetchAll();

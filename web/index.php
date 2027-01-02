@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
 <link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=galeria1">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=jetrefs1"></script><script defer src="assets/app.js?v=jetrefs1"></script><script defer src="assets/calibrate.js?v=jetrefs1"></script><script defer src="assets/camera.js?v=jetrefs1"></script><script defer src="assets/geometry.js?v=jetrefs1"></script>
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=preview2"></script><script defer src="assets/app.js?v=preview2"></script><script defer src="assets/calibrate.js?v=preview2"></script><script defer src="assets/camera.js?v=preview2"></script><script defer src="assets/geometry.js?v=preview2"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -27,7 +27,7 @@
 <header><div><small>RESERVATÓRIOS / <span id="crumb"></span></small><h2 id="title"></h2></div>
 <div class="d-flex gap-2 flex-wrap"><select id="tank" aria-label="Caixa"></select></div></header>
 <div id="notice" hidden></div>
-<section id="home">
+<section id="home"><button type="button" id="clearPreview" class="btn btn-outline-primary mb-3" hidden>Encerrar simulação</button>
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><div id="status"></div><span id="clock"></span></div>
 <div id="metrics" class="metrics"></div>
 <div class="split mt-3">
@@ -88,6 +88,7 @@
 <label class="btn btn-outline-primary" for="simFile">Escolher foto para simulação</label>
 <input id="simFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
 <div id="simView" class="preview mt-3" hidden></div><p id="simResult" role="status"></p>
+<button id="simDashboard" type="button" class="btn btn-primary" hidden>Ver resultado no painel</button>
 <button id="simClear" type="button" class="link" hidden>Limpar simulação</button></article></section>
 <section id="settings" class="panel"><form id="config">
 <h5>Geometria e limites</h5><div class="fields" id="inputs"></div>

@@ -120,7 +120,7 @@ let simulation=0
 function clearSimulation(){
  simulation++
  $('simFile').value='';$('simView').replaceChildren();$('simView').hidden=true
- $('simResult').textContent='';$('simClear').hidden=true
+ $('simResult').textContent='';$('simClear').hidden=true;$('simDashboard').hidden=true
 }
 $('simClear').onclick=clearSimulation
 $('simFile').onchange=async()=>{
@@ -140,11 +140,21 @@ $('simFile').onchange=async()=>{
   if(run!==simulation||tank!==currentTank)return
   $('simView').innerHTML=frame({photo:1,src:c.toDataURL('image/jpeg',.9),vision:v})
   $('simView').hidden=false;$('simClear').hidden=false
+  $('simDashboard').hidden=true
   if(!v.size)$('simResult').textContent=v.reason||'Borda inconclusiva.'
   else if(!state.s.geometry?.length)$('simResult').textContent='Contorno detectado. Calibre 0% e 100% para calcular o nível.'
   else{
    const r=await api('simulate',{vision:v})
    if(run!==simulation||tank!==currentTank)return
+   if(r.pct!=null){
+    const src=c.toDataURL('image/jpeg',.9)
+    $('simDashboard').hidden=false
+    $('simDashboard').onclick=()=>{
+     if(tank!==currentTank)return
+     simulationPreview={photo:1,src,vision:v,ts:Date.now()/1000,height:r.height,liters:r.liters,pct:r.pct}
+     go('home');render()
+    }
+   }
    $('simResult').textContent=r.pct==null?(r.reason||'Fora da faixa calibrada'):fmt(r.pct,1)+'% · '+fmt(r.height,2)+' m · '+fmt(r.liters)+' L'
   }
   $('simResult').textContent+=' · '+flow(v.flow)

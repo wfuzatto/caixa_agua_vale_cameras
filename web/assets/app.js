@@ -1,5 +1,6 @@
 'use strict'
 const $=id=>document.getElementById(id)
+let simulationPreview=null
 let custom='',reviewId,state,tank=1,tenant=1,context,page='home',chart,mark=true,offset=0,timer,busy=0
 const fmt=(x,d=0)=>x==null?'—':Number(x).toLocaleString('pt-BR',{maximumFractionDigits:d,minimumFractionDigits:d})
 const date=t=>new Date(t*1000).toLocaleString('pt-BR')
@@ -118,6 +119,7 @@ function render(){
   document.querySelectorAll('.admin').forEach(e=>e.hidden=state.role!=='admin')
   return
  }
+ $('clearPreview').hidden=!simulationPreview
  const {s,last,valid,refs,stale,trend,alerts,version,role,history}=state
  $('account').textContent=state.login
  $('upload').hidden=state.role==='operador'
@@ -128,16 +130,17 @@ function render(){
  document.querySelectorAll('.admin').forEach(e=>e.hidden=role!=='admin')
  $('count').textContent=alerts.filter(a=>!a.ended).length||''
  const sample=!last&&refs.length
- const r=last||refs.find(x=>x.vision?.size)||refs[0],v=r?.vision
+ const r=simulationPreview||last||refs.find(x=>x.pct!=null)||refs.find(x=>x.vision?.size)||refs[0],v=r?.vision
  const warnings=[]
- if(sample&&page!=='camera')warnings.push('Foto de referência. Nenhuma captura operacional.')
+ if(simulationPreview&&page==='home')warnings.push('Simulação temporária. O histórico e a câmera permanecem inalterados.')
+ else if(sample&&page!=='camera')warnings.push('Prévia da referência calibrada. Aguardando captura operacional.')
  if(page!=='camera'&&!s.geometry?.length)warnings.push('Calibre as elipses de 0% e 100% para novas leituras.')
  if(page!=='camera'&&s.points.length===2)warnings.push('Estimativa provisória com dois pontos.')
  if(page!=='camera'&&last&&last.version!==version)warnings.push('Última captura da versão anterior.')
  if(page!=='camera'&&last&&last.reason)warnings.push(last.reason+(valid?' • Último nível válido '+fmt(valid.pct,1)+'% em '+date(valid.ts):''))
  $('notice').textContent=warnings.join(' ');$('notice').hidden=!warnings.length
- $('status').innerHTML='<span class="pill '+(sample||stale||!last||last.reason?'warn':'')+'">● '+(sample?'Referência':!last?'Aguardando captura':stale?'Sem atualização':last.reason?'Leitura inválida':last.source==='manual'?'Captura manual':'Câmera online')+'</span>'
- $('clock').textContent=r?(sample?'Cadastro • ':'Última captura • ')+date(r.ts):'Sem leituras'
+ $('status').innerHTML='<span class="pill '+(sample||stale||!last||last.reason?'warn':'')+'">● '+(simulationPreview?'Simulação':sample?'Referência':!last?'Aguardando captura':stale?'Sem atualização':last.reason?'Leitura inválida':last.source==='manual'?'Captura manual':'Câmera online')+'</span>'
+ $('clock').textContent=r?(simulationPreview?'Simulação • ':sample?'Referência • ':'Última captura • ')+date(r.ts):'Sem leituras'
  $('capacity').textContent=fmt(s.capacity)+' L'
  const cards=[
  ['Nível',fmt(r?.pct,1),'%','Limite baixo · '+fmt(s.low)+'%'],
@@ -237,7 +240,8 @@ function list(){
 }
 $('prev').onclick=()=>{offset-=25;list()};$('next').onclick=()=>{offset+=25;list()}
 $('hours').onchange=()=>{offset=0;custom='';$('range').hidden=$('hours').value!=='custom';if($('range').hidden)refresh()};$('unit').onchange=draw
-$('tank').onchange=()=>{resetCamera();tank=Number($('tank').value);clearPhoto();refresh(true)}
+$('clearPreview').onclick=()=>{simulationPreview=null;render()}
+$('tank').onchange=()=>{simulationPreview=null;resetCamera();tank=Number($('tank').value);clearPhoto();refresh(true)}
 $('tenant').onchange=async()=>{resetCamera();$('tokenValue').value='';$('tenantToken').hidden=true;tenant=Number($('tenant').value);tank=0;clearPhoto();await refresh(true);go('manage')}
 $('overlay').onclick=()=>{mark=!mark;$('overlay').textContent=mark?'Ver original':'Ver análise';render()}
 $('upload').onclick=()=>$('file').click()
