@@ -97,7 +97,7 @@ function paintJets(img){
 }
 function inspect(r){
  if(!r)return
- $('comparison').innerHTML=frame(r,false)+frame(r)
+ $('comparison').innerHTML=frame(r)
  const q=r.vision.quality||{},percent=x=>x==null?'—':fmt(100*x)+'%'
  const rows=[
   ['Captura',date(r.ts),'Data e hora da foto.'],

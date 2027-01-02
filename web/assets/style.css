@@ -68,7 +68,8 @@ footer{margin-top:24px}
 #zones{max-width:100%;width:480px;touch-action:none;cursor:crosshair}
 dialog{width:min(960px,96vw);max-height:90vh}
 dialog::backdrop{background:#041829aa}
-#comparison .frame{height:auto;width:100%}
+#comparison{grid-template-columns:1fr}
+#comparison .frame{height:auto;width:100%;max-width:520px}
 #signin{min-height:100vh;display:grid;place-items:center;background:linear-gradient(135deg,#082439,#155068)}
 #login{width:min(390px,94vw);padding:32px}
 #login .brand{margin:0 0 30px}
