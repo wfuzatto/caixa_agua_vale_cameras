@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/zap.php';
 function fail(string $msg,int $code=422):never {
     http_response_code($code);
     echo json_encode(['error'=>$msg]); exit;
@@ -133,6 +134,7 @@ function recent($id,$version){
     return $rows;
 }
 function evaluate($id,$s,$rows,$now){
+    global $db;
     $first=$rows[0]??null;
     $stale=!$first||$now-$first['ts']>=3*$s['interval'];
     $trend=trend($rows,$s);
@@ -170,8 +172,15 @@ function evaluate($id,$s,$rows,$now){
     foreach($conditions as $kind=>$active){
         if($active===null)continue;
         $open=one('SELECT id FROM alerts WHERE tank=? AND kind=? AND ended IS NULL',$id,$kind);
-        if($active&&!$open)sql('INSERT INTO alerts(tank,kind,started,evidence) VALUES(?,?,?,?)',$id,$kind,$now,$first['id']??null);
-        if(!$active&&$open)sql('UPDATE alerts SET ended=? WHERE id=?',$now,$open['id']);
+        if($active&&!$open){
+            sql('INSERT INTO alerts(tank,kind,started,evidence) VALUES(?,?,?,?)',$id,$kind,$now,$first['id']??null);
+            $alert=$db->lastInsertId();
+            zapEnqueue((int)one('SELECT tenant FROM tanks WHERE id=?',$id)['tenant'],(int)$alert,'aberto');
+        }
+        if(!$active&&$open){
+            sql('UPDATE alerts SET ended=? WHERE id=?',$now,$open['id']);
+            zapEnqueue((int)one('SELECT tenant FROM tanks WHERE id=?',$id)['tenant'],(int)$open['id'],'encerrado');
+        }
     }
     return [$stale,$trend];
 }

@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS zap_settings (
+ tenant INT PRIMARY KEY, enabled TINYINT NOT NULL DEFAULT 0, destination VARCHAR(20) NOT NULL,
+ template VARCHAR(100) NOT NULL, language VARCHAR(16) NOT NULL, variables TEXT NOT NULL, secret TEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS zap_outbox (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, tenant INT NOT NULL, alert_id BIGINT NOT NULL,
+ event VARCHAR(12) NOT NULL, status VARCHAR(16) NOT NULL DEFAULT 'pending',
+ created BIGINT NOT NULL, next_try BIGINT NOT NULL, attempts INT NOT NULL DEFAULT 0,
+ job_id VARCHAR(80) NULL, sent BIGINT NULL, error VARCHAR(200) NULL,
+ UNIQUE KEY intent(tenant,alert_id,event), INDEX pending(tenant,status,next_try)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -35,6 +35,7 @@ function go(next){
   if(b.dataset.page===page)$('title').textContent=b.childNodes[1].textContent.trim()
  }
  if(page==='settings')configuration()
+ if(page==='manage'&&context?.role==='admin')loadZap()
  if(page==='camera')cameraSetup();else resetCamera()
  render()
 }

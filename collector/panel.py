@@ -69,7 +69,7 @@ def serve(cfg):
     def read_camera(source):
         return snapshot(source,allow)
     def call(action,body):
-        r=requests.post(api+action,json=body,headers={'X-Collector':cfg['token']},timeout=8,allow_redirects=False)
+        r=requests.post(api+action,json=body,headers={'X-Collector':cfg['token']},timeout=150 if action=="notifyTick" else 8,allow_redirects=False)
         r.raise_for_status()
         return r.json()
     def preview(job):
@@ -82,8 +82,16 @@ def serve(cfg):
         try:call('camResult',result)
         except Exception:logging.warning('Não foi possível enviar a prévia')
     known,active,pending,next_run={},{},{},{}
+    notification=None
+    def notify():
+        try:call('notifyTick',{})
+        except Exception:logging.warning('Notificações indisponíveis')
+    next_notify=0
     with ThreadPoolExecutor(max_workers=4) as tests,ThreadPoolExecutor(max_workers=8) as captures:
         while True:
+            if time.monotonic()>=next_notify and (notification is None or notification.done()):
+                notification=tests.submit(notify)
+                next_notify=time.monotonic()+10
             try:
                 response=call('camPoll',{'known':known})
                 if response['test']:tests.submit(preview,response['test'])

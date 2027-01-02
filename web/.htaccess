@@ -1,4 +1,4 @@
 Options -Indexes
-<FilesMatch "^(local|core|camera_helpers)\.php$">
+<FilesMatch "^(local|core|camera_helpers|zap)\.php$">
   Require all denied
 </FilesMatch>

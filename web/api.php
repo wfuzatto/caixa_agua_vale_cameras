@@ -23,7 +23,7 @@ $agent=isset($_SERVER['HTTP_X_COLLECTOR']);
 $scope=null;
 if($agent){
     $token=$_SERVER['HTTP_X_COLLECTOR'];
-    if(strlen($c['token'])<32||!in_array($action,['regions','save','tick','camPoll','camResult']))fail('Coletor não autorizado',403);
+    if(strlen($c['token'])<32||!in_array($action,['regions','save','tick','notifyTick','camPoll','camResult']))fail('Coletor não autorizado',403);
     if(hash_equals($c['token'],$token)){
         $scope=1;
     }else{
@@ -86,10 +86,72 @@ if($action==='tenant'&&$master){
     audit(0,'Empresa criada',['id'=>$id,'nome'=>$name]);
     out(['id'=>$id,'token'=>$token]);
 }
-if(!in_array($action,['login','logout','context','tenant','user','create','tick','camPoll','camResult','photo'],true))
+if(!in_array($action,['login','logout','context','tenant','user','create','tick','notifyTick','zapConfig','zapSave','zapTemplates','zapDisable','camPoll','camResult','photo'],true))
     requireTankScope((int)($in['tank']??1));
 if(!in_array($action,['state','photo','regions','tick','csv','history'])&&!$post)fail('Use POST',405);
 if(in_array($action,['camPoll','camResult'],true)&&!$agent)fail('Acesso restrito',403);
+if($action==='notifyTick'){
+    if(!$agent)fail('Acesso restrito',403);
+    foreach(sql('SELECT id FROM tanks WHERE tenant=?',$scope)->fetchAll() as $item){
+        $db->beginTransaction();
+        $tank=one('SELECT * FROM tanks WHERE id=? FOR UPDATE',$item['id']);
+        evaluate($tank['id'],json_decode($tank['settings'],true),recent($tank['id'],$tank['version']),time());
+        $db->commit();
+    }
+    zapDispatch($scope);out(['ok'=>true]);
+}
+if(in_array($action,['zapConfig','zapSave','zapTemplates','zapDisable'],true)){
+    if($agent||$role!=='admin'||!$post)fail('Acesso restrito',403);
+    $tenant=selectedTenant();
+    if($action==='zapDisable'){
+        $db->beginTransaction();
+        sql('UPDATE zap_settings SET enabled=0 WHERE tenant=?',$tenant);
+        sql("UPDATE zap_outbox SET status='cancelled' WHERE tenant=? AND status='pending'",$tenant);
+        out(['ok'=>true]);
+    }
+    $cfg=zapConfig($tenant);
+    if($action==='zapConfig'){
+        $cfg['hasToken']=!empty($cfg['token']);unset($cfg['token']);
+        $cfg['deliveries']=sql('SELECT o.event,o.status,o.created,o.sent,o.error,o.attempts,a.kind FROM zap_outbox o JOIN alerts a ON a.id=o.alert_id WHERE o.tenant=? ORDER BY o.id DESC LIMIT 30',$tenant)->fetchAll();
+        out($cfg);
+    }
+    $token=trim($in['token']??'')?:($cfg['token']??'');
+    if(!preg_match('/^[A-Za-z0-9_.-]{12,512}$/D',$token))fail('Informe um token ZapAPI válido.');
+    try{$templates=zapTemplates($token);}
+    catch(Throwable $e){fail($e instanceof RuntimeException?$e->getMessage():'Falha ao consultar ZapAPI.',502);}
+    if($action==='zapTemplates'){
+        out(['templates'=>array_map(fn($t)=>['name'=>$t['name'],'language'=>$t['language'],
+            'components'=>$t['components']??[]],$templates)]);
+    }
+    $enabled=!empty($in['enabled']);
+    $dest=preg_replace('/[\\s()+-]/','',trim($in['destination']??''));
+    $name=trim($in['template']??'');$lang=trim($in['language']??'pt_BR');
+    $vars=$in['variables']??[];
+    if(!preg_match('/^\d{10,15}$/D',$dest)||!preg_match('/^[a-z0-9_]{1,100}$/D',$name)||
+       !preg_match('/^[a-zA-Z_]{2,16}$/D',$lang)||!is_array($vars)||!array_is_list($vars)||count($vars)>4)
+        fail('Confira destino com DDI, template e idioma.');
+    foreach($vars as $v)if(!in_array($v,['caixa','alerta','status','data'],true))fail('Variável inválida.');
+    $approved=null;
+    foreach($templates as $t)if($t['name']===$name&&$t['language']===$lang)$approved=$t;
+    if(!$approved)fail('Template não aprovado para este número e idioma.');
+    $body='';$unsupported=false;
+    foreach($approved['components']??[] as $part){
+        $type=strtoupper($part['type']??'');
+        if($type==='BODY')$body=$part['text']??'';
+        elseif(($type==='HEADER'&&str_contains($part['text']??'','{{'))||
+            ($type==='HEADER'&&strtoupper($part['format']??'TEXT')!=='TEXT')||
+            ($type==='BUTTONS'&&str_contains(json_encode($part),'{{'))) $unsupported=true;
+    }
+    preg_match_all('/\{\{(\d+)\}\}/',$body,$matches);
+    $count=$matches[1]?max(array_map('intval',$matches[1])):0;
+    if($unsupported||$count!==count($vars))fail('Configure as variáveis do corpo na ordem do template. Cabeçalhos e botões dinâmicos não são suportados.');
+    $secret=sealCamera(['token'=>$token],'zap-'.$tenant);
+    sql('INSERT INTO zap_settings(tenant,enabled,destination,template,language,variables,secret) VALUES(?,?,?,?,?,?,?)
+        ON DUPLICATE KEY UPDATE enabled=VALUES(enabled),destination=VALUES(destination),template=VALUES(template),
+        language=VALUES(language),variables=VALUES(variables),secret=VALUES(secret)',
+        $tenant,(int)$enabled,$dest,$name,$lang,json_encode($vars),$secret);
+    out(['ok'=>true]);
+}
 if(str_starts_with($action,'cam'))require __DIR__.'/cameras.php';
 if($action==='photo'){
     $r=one('SELECT tank FROM readings WHERE id=?',(int)($in['id']??0));

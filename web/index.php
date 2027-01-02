@@ -4,8 +4,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
-<link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=inspection17">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=inspection17"></script><script defer src="assets/app.js?v=inspection17"></script><script defer src="assets/calibrate.js?v=inspection17"></script><script defer src="assets/camera.js?v=inspection17"></script><script defer src="assets/geometry.js?v=inspection17"></script>
+<link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=zap18">
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=zap18"></script><script defer src="assets/app.js?v=zap18"></script><script defer src="assets/calibrate.js?v=zap18"></script><script defer src="assets/camera.js?v=zap18"></script><script defer src="assets/geometry.js?v=zap18"></script>
+<script defer src="assets/zap.js?v=1"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -124,6 +125,18 @@
 <p>Salvar cria uma nova versão. O histórico anterior é preservado e a tendência recomeça.</p>
 <button class="btn btn-primary">Salvar calibração</button></form></section>
 <section id="manage" class="split">
+<article id="zapPanel" class="panel admin" hidden><h5>Notificações WhatsApp · ZapAPI</h5>
+<p>Configure o template aprovado e o número que receberá os estados de abertura e encerramento dos alertas desta empresa.</p>
+<form id="zapForm">
+<label>Token MCP<input name="token" type="password" autocomplete="new-password" placeholder="Token ZapAPI"></label>
+<small id="zapTokenHint"></small><p><small>O destinatário precisa ter consentimento registrado na ZapAPI. Use um template aprovado pela Meta.</small></p>
+<label>Número destino com DDI<input name="destination" placeholder="5511999999999" required></label>
+<button type="button" class="btn btn-outline-primary mb-3" id="zapFetch">Consultar templates aprovados</button>
+<label>Template aprovado<select name="templateChoice" required><option value="">Consulte os templates</option></select></label>
+<div id="zapVariables"></div>
+<label class="d-flex align-items-center gap-2"><input name="enabled" type="checkbox" style="width:auto"> Ativar notificações</label>
+<button class="btn btn-primary">Salvar ZapAPI</button> <button type="button" class="btn btn-outline-danger" id="zapDisable">Desativar envios</button><p id="zapStatus" role="status"></p>
+</form><h5>Últimos envios</h5><div id="zapDeliveries" class="table-responsive"></div></article>
 <details class="panel"><summary>Cadastrar caixa e câmera</summary><form id="create"><h5>Nova caixa e câmera</h5>
 <p id="createTenant"></p>
 <label>Nome da caixa<input name="name" required maxlength="80"></label>
