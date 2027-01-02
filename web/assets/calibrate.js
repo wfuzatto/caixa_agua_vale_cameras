@@ -27,7 +27,7 @@ $('file').onchange=async()=>{
  input.close()
  if($('file').files[0]!==f)return
  $('candidate').innerHTML=frame({photo:1,src,vision})
- $('result').textContent=(vision.reason||'Índice óptico '+fmt(vision.size,5))+' · '+(vision.quality?.mode||'')+' · '+flow(vision.flow)
+ $('result').textContent=(vision.reason||'Índice óptico '+fmt(vision.size,5))+' · '+(vision.quality?.mode||'')+' · '+inletSummary(vision)
  pending={uid:Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join(''),vision,image:src.split(',')[1]}
  $('analysis').hidden=false
 }

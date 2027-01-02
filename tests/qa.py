@@ -32,6 +32,7 @@ def create(name):
         camera=dict(ip='192.168.1.20',port=80,protocol='http',path='/snapshot',user='',password='')))['id']
 tank=create('QA '+tag)
 cfg=state()['s']
+cfg['regions']=[[.1,.1,.3,.3]]
 post('config',dict(tank=tank,settings=dict(cfg,points=[[.4,20],[.3,30]]),version=1),422)
 post('config',dict(tank=tank,settings=cfg,version=1))
 post('config',dict(tank=tank,settings=cfg,version=1),409)

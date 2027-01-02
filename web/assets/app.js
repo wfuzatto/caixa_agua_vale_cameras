@@ -5,6 +5,7 @@ let custom='',reviewId,state,tank=1,tenant=1,context,page='home',chart,mark=true
 const fmt=(x,d=0)=>x==null?'—':Number(x).toLocaleString('pt-BR',{maximumFractionDigits:d,minimumFractionDigits:d})
 const date=t=>new Date(t*1000).toLocaleString('pt-BR')
 const flow=j=>j===null?'Inconclusivo':j?'Jato visível':'Sem jato'
+const inletSummary=v=>['A','B'].map((name,i)=>name+' · '+(v?.regions?.[i]?flow(v.jets?.[i]??null):'Não configurada')).join(' / ')
 const photo=id=>'api.php?action=photo&id='+Number(id)
 const icons=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M3 3v18h18M6 16l5-6 4 3 6-8','M2 6h5l2-3h6l2 3h5v15H2zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0','M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM10 21h4','M3 6h5m4 0h9M3 17h10m4 0h4M8 4h4v4H8zM13 15h4v4h-4z','M4 21v-4a8 6 0 0 1 16 0v4M16 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0']
 icons.push('M2 6h13v12H2zM15 10l7-4v12l-7-4z')
@@ -76,7 +77,7 @@ function paintJets(img){
  if(!svg||!img.naturalWidth)return
  const v=JSON.parse(decodeURIComponent(parent.dataset.vision))
  const configured=!!v.regions?.length
- const boxes=configured?v.regions:v.quality?.jetBox?[v.quality.jetBox]:[]
+ const boxes=configured?v.regions:[]
  const ratio=img.naturalWidth/img.naturalHeight
  const ns='http://www.w3.org/2000/svg'
  svg.replaceChildren()
@@ -95,7 +96,7 @@ function paintJets(img){
 function inspect(r){
  if(!r)return
  $('comparison').innerHTML=frame(r,false)+frame(r)
- $('summary').textContent=[date(r.ts),r.reason||fmt(r.pct,1)+'% · '+fmt(r.height,2)+' m · '+fmt(r.liters)+' L','Índice '+fmt(r.vision.size,5),flow(r.vision.flow),'v'+r.version].join('  ·  ')
+ $('summary').textContent=[date(r.ts),r.reason||fmt(r.pct,1)+'% · '+fmt(r.height,2)+' m · '+fmt(r.liters)+' L','Índice '+fmt(r.vision.size,5),inletSummary(r.vision),'v'+r.version].join('  ·  ')
  reviewId=r.id
  $('deletePhoto').hidden=!r.photo||state.role==='operador'
  $('review').hidden=state.role==='operador'||r.version!==state.version
@@ -151,15 +152,10 @@ function render(){
  const level=r?.pct??0
  $('water').style.height=level+'%';$('water').hidden=!level
  $('gaugeText').textContent=r?.pct==null?'—':fmt(r.pct)+'%'
- $('inlets').innerHTML=['Fluxo geral','Entrada A','Entrada B'].map((k,i)=>{
-  const label=i&& !v?.regions?.[i-1]?'Não configurada':flow(!v?null:i?v.jets[i-1]:v.flow)
+ $('inlets').innerHTML=['Entrada A','Entrada B'].map((k,i)=>{
+  const label=!v?.regions?.[i]?'Não configurada':flow(v.jets?.[i]??null)
   return '<div>'+k+'<b>'+label+'</b></div>'
  }).join('')
- if(v&&v.flow===null){
-  const hint=document.createElement('small')
-  hint.textContent='Sem evidência visual suficiente. Confira a saída do cano e a superfície da água.'
-  $('inlets').append(hint)
- }
  $('preview').innerHTML=frame(r,mark);$('preview').onclick=()=>inspect(r)
  $('caption').textContent=!r?'Aguardando imagem':mark?'Imagem analisada • toque para ampliar':'Imagem original • toque para ampliar'
  if(['home','history'].includes(page))draw()
@@ -205,13 +201,13 @@ function draw(){
  plugins:{legend:{display:false},tooltip:{filter:t=>!t.datasetIndex,callbacks:{title:items=>items.length?date(items[0].raw.x):''}}}}})
  $('flowbar').replaceChildren()
  if(!rows.length)return
- for(const [i,name] of ['Fluxo','A','B'].entries()){
+ for(const [i,name] of ['Entrada A','Entrada B'].entries()){
   const div=document.createElement('div'),bar=document.createElement('span')
   let seconds=0
   const track=document.createElement('canvas');track.width=1300;track.height=9;track.style='width:100%;height:9px;display:block'
   const ctx=track.getContext('2d')
   rows.forEach((r,k)=>{
-    const j=i?r.vision.jets[i-1]:r.vision.flow
+    const j=r.vision.jets?.[i]??null
     const dt=Math.min(state.s.interval,(rows[k+1]?.ts??end)-r.ts)
     if(j)seconds+=dt
     ctx.fillStyle=j===null?'#d3dde4':j?'#10af9c':'#637a91'
@@ -234,7 +230,7 @@ function list(){
  if(state.history.length===45000)$('days').prepend('Limite de 45.000 registros. Reduza o período.')
 
  $('csv').href='api.php?action=csv&tank='+tank
- $('log').innerHTML='<div class="table-responsive"><table class="table"><thead><tr><th>Captura</th><th>Nível</th><th>Litros</th><th>Altura</th><th>Fluxo</th><th>Origem</th><th>Imagem</th></tr></thead><tbody>'+rows.map((r,i)=>`<tr><td>${date(r.ts)}</td><td>${fmt(r.pct,1)}%</td><td>${fmt(r.liters)}</td><td>${fmt(r.height,2)} m</td><td>${flow(r.vision.flow)}</td><td>${r.source} · v${r.version}</td><td><button class="link" data-index="${i}">Detalhes</button></td></tr>`).join('')+'</tbody></table></div>'
+ $('log').innerHTML='<div class="table-responsive"><table class="table"><thead><tr><th>Captura</th><th>Nível</th><th>Litros</th><th>Altura</th><th>Entrada A</th><th>Entrada B</th><th>Origem</th><th>Imagem</th></tr></thead><tbody>'+rows.map((r,i)=>`<tr><td>${date(r.ts)}</td><td>${fmt(r.pct,1)}%</td><td>${fmt(r.liters)}</td><td>${fmt(r.height,2)} m</td><td>${r.vision.regions?.[0]?flow(r.vision.jets[0]):'Não configurada'}</td><td>${r.vision.regions?.[1]?flow(r.vision.jets[1]):'Não configurada'}</td><td>${r.source} · v${r.version}</td><td><button class="link" data-index="${i}">Detalhes</button></td></tr>`).join('')+'</tbody></table></div>'
  $('log').querySelectorAll('button').forEach(b=>b.onclick=()=>inspect(rows[b.dataset.index]))
  $('page').textContent=state.history.length+' registros';$('prev').disabled=!offset;$('next').disabled=offset+25>=state.history.length
 }

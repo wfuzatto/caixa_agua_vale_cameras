@@ -284,12 +284,12 @@ if($action==='csv'){
     $db->commit();
     header('Content-Type: text/csv; charset=utf-8');header('Content-Disposition: attachment; filename=nivel.csv');
     $stream=fopen('php://output','w');fwrite($stream,"\xEF\xBB\xBF");
-    fputcsv($stream,['UTC','altura_m','litros','percentual','fluxo','A','B','origem','versao'],';');
+    fputcsv($stream,['UTC','altura_m','litros','percentual','A','B','origem','versao'],';');
     $db->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY,false);
     $q=sql("SELECT ts,height,liters,pct,vision,source,version FROM readings WHERE tank=? AND source<>'referencia' ORDER BY ts",$id);
     while($r=$q->fetch()){
         $v=json_decode($r['vision'],true);
-        fputcsv($stream,[gmdate('c',$r['ts']),$r['height'],$r['liters'],$r['pct'],...array_map(fn($j)=>$j===null?'?':(int)$j,[$v['flow'],...$v['jets']]),$r['source'],$r['version']],';');
+        fputcsv($stream,[gmdate('c',$r['ts']),$r['height'],$r['liters'],$r['pct'],...array_map(fn($j)=>$j===null?'?':(int)$j,$v['jets']),$r['source'],$r['version']],';');
     }exit;
 }
 if($action==='state'){

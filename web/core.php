@@ -160,7 +160,11 @@ function evaluate($id,$s,$rows,$now){
                 });
             }
         }
-        $conditions['Reposição insuficiente']=$trend['delta']===null?null:($trend['label']==='Caindo'?$check((int)ceil(900/$s['interval']),fn($r)=>$r['vision']['flow']):false);
+        $conditions['Reposição insuficiente']=$trend['delta']===null?null:($trend['label']==='Caindo'?$check((int)ceil(900/$s['interval']),function($r)use($s){
+            $jets=array_slice($r['vision']['jets']??[],0,count($s['regions']??[]));
+            if(in_array(true,$jets,true))return true;
+            return !$jets||in_array(null,$jets,true)?null:false;
+        }):false);
     }
     foreach($conditions as $kind=>$active){
         if($active===null)continue;

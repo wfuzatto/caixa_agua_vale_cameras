@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
-<link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=selection5">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=selection5"></script><script defer src="assets/app.js?v=selection5"></script><script defer src="assets/calibrate.js?v=selection5"></script><script defer src="assets/camera.js?v=selection5"></script><script defer src="assets/geometry.js?v=selection5"></script>
+<link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=inlets6">
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=inlets6"></script><script defer src="assets/app.js?v=inlets6"></script><script defer src="assets/calibrate.js?v=inlets6"></script><script defer src="assets/camera.js?v=inlets6"></script><script defer src="assets/geometry.js?v=inlets6"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
