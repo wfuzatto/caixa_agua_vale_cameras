@@ -12,6 +12,8 @@ function showJetRefs(){
  for(const b of $('jetGallery').querySelectorAll('button')){
   const chosen=jetDraft[Number(b.dataset.side)]?.id===Number(b.dataset.id)
   b.classList.toggle('chosen',chosen)
+  b.classList.toggle('btn-primary',chosen)
+  b.classList.toggle('btn-outline-primary',!chosen)
   b.setAttribute('aria-pressed',String(chosen))
   b.textContent=chosen?'Selecionado':Number(b.dataset.side)===0?'Usar como desligado':'Usar como ligado'
  }
@@ -184,7 +186,7 @@ function setupLevels(){
    for(let a=0,b=0;a<rgba.length;a+=4){rgb[b++]=rgba[a];rgb[b++]=rgba[a+1];rgb[b++]=rgba[a+2]}
    const signature=await describeBoundary(rgb,c.width,c.height,draft[i])
    if(!signature)return notify('A elipse precisa estar mais visível dentro da foto.')
-   marked.push([...draft[i],signature])
+   marked.push([...draft[i].slice(0,4),signature])
   }
   geometry=marked
   geometryRefs=['low','high'].map(side=>Number($(side+'Pic').value))
