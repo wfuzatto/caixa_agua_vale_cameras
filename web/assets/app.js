@@ -96,13 +96,30 @@ function paintJets(img){
 function inspect(r){
  if(!r)return
  $('comparison').innerHTML=frame(r,false)+frame(r)
- $('summary').textContent=[date(r.ts),r.reason||fmt(r.pct,1)+'% · '+fmt(r.height,2)+' m · '+fmt(r.liters)+' L','Índice '+fmt(r.vision.size,5),inletSummary(r.vision),'v'+r.version].join('  ·  ')
- reviewId=r.id
- $('deletePhoto').hidden=!r.photo||state.role==='operador'
- $('review').hidden=state.role==='operador'||r.version!==state.version
- $('review').reset()
- if(r.vision.quality){const q=r.vision.quality;$('summary').textContent+=' · '+q.mode+' · Geometria '+fmt(100*q.geometry,0)+'% · Textura '+fmt(100*q.texture,0)+'% · Contraste '+fmt(q.contrast,1)+' · Foco '+fmt(q.focus,1)}
- if(r.vision.reviewed)$('summary').textContent+=' · Revisada'
+ const q=r.vision.quality||{},percent=x=>x==null?'—':fmt(100*x)+'%'
+ const rows=[
+  ['Captura',date(r.ts),'Data e hora da foto.'],
+  ['Nível da água',r.pct==null?'—':fmt(r.pct,1)+'%','Percentual entre as alturas calibradas de 0% e 100%.'],
+  ['Coluna de água',r.height==null?'—':fmt(r.height,2)+' m','Altura estimada a partir do fundo.'],
+  ['Volume',r.liters==null?'—':fmt(r.liters)+' L','Volume calculado com a calibração da caixa.'],
+  ['Índice óptico',r.vision.size==null?'—':fmt(r.vision.size,5),'Largura da coroa detectada dividida pela largura da imagem. Não representa o percentual de água.'],
+  ['Modo da imagem',q.mode||'—','Classificação da imagem.'],
+  ['Geometria',percent(q.geometry),'Indicador de suporte geométrico do detector, sem garantia estatística de certeza.'],
+  ['Textura',percent(q.texture),'Indicador de textura usado na detecção.'],
+  ['Contraste',q.contrast==null?'—':fmt(q.contrast,1),'Variação de luminosidade da imagem.'],
+  ['Foco',q.focus==null?'—':fmt(q.focus,1),'Indicador de nitidez calculado na imagem.'],
+  ['Entradas',inletSummary(r.vision),'Estado visual de cada entrada configurada.'],
+  ['Calibração','v'+r.version,r.vision.reviewed?'Leitura revisada.':'Versão usada na leitura.']
+ ]
+ if(r.reason)rows.unshift(['Observação',r.reason,'Motivo informado na análise.'])
+ const table=document.createElement('table');table.className='table table-sm table-striped align-middle'
+ const head=table.createTHead().insertRow()
+ for(const name of ['Indicador','Valor','Significado']){
+  const th=document.createElement('th');th.textContent=name;head.append(th)
+ }
+ const body=table.createTBody()
+ for(const row of rows){const tr=body.insertRow();for(const value of row)tr.insertCell().textContent=value}
+ $('summary').replaceChildren(table)
  $('detail').showModal()
 }
 $('deletePhoto').onclick=async()=>{
