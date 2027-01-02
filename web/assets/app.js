@@ -120,6 +120,11 @@ function inspect(r){
  const body=table.createTBody()
  for(const row of rows){const tr=body.insertRow();for(const value of row)tr.insertCell().textContent=value}
  $('summary').replaceChildren(table)
+ reviewId=Number(r.id)
+ $('deletePhoto').hidden=!r.photo||state.role==='operador'
+ $('deleteStatus').textContent=''
+ $('review').hidden=state.role==='operador'||r.version!==state.version
+ $('review').reset()
  $('detail').showModal()
 }
 $('deletePhoto').onclick=async()=>{
@@ -130,7 +135,7 @@ $('deletePhoto').onclick=async()=>{
  $('deletePhoto').disabled=true
  try{
   await api('deletePhoto',{id:reviewId,detach:true})
-  $('detail').close();await refresh(true);notify('Foto apagada')
+  $('detail').close();await refresh();notify('Foto apagada')
  }catch(e){$('deleteStatus').textContent=e.message}
  finally{$('deletePhoto').disabled=false}
 }
