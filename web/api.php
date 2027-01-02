@@ -303,6 +303,7 @@ if($action==='state'){
     $refs=sql("SELECT $cols FROM readings r WHERE tank=? AND source='referencia' AND EXISTS(SELECT 1 FROM photos f WHERE f.reading_id=r.id) ORDER BY id DESC LIMIT 50",$id)->fetchAll();
     // Exibir os extremos calibrados como prévias, preservando o histórico operacional.
     foreach($refs as &$ref){
+        $ref['height']=$ref['liters']=$ref['pct']=null;
         $idx=array_search((int)$ref['id'],array_map('intval',$s['geometryRefs']??[]),true);
         if($idx===false||empty($s['geometry'][$idx]))continue;
         $g=$s['geometry'][$idx];
