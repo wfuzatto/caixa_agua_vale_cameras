@@ -47,7 +47,7 @@ async function refresh(init=false){
   context=ctx;tenant=Number(ctx.tenant)
   if(!ctx.tanks.some(t=>Number(t.id)===Number(tank)))tank=Number(ctx.tanks[0]?.id||0)
   $('tenant').replaceChildren(...ctx.tenants.map(t=>new Option(t.name,t.id,false,Number(t.id)===tenant)))
-  $('masterNav').hidden=!ctx.platform
+  $('masterNav').hidden=!(ctx.platform&&ctx.role==='admin')
   $('platformPanel').hidden=!ctx.platform
   $('newTenant').hidden=!ctx.platform
   $('createTenant').textContent='Empresa · '+ctx.tenants.find(t=>Number(t.id)===tenant)?.name

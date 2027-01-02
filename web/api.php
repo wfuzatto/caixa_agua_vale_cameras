@@ -49,7 +49,10 @@ if($agent){
     if(!$account)fail('Entre para continuar',401);
     if($action==='logout'&&$post){session_destroy();out(['ok'=>true]);}
     $role=$account['role'];
-    $scope=$account['tenant']===null&&$role==='admin'?null:(int)($account['tenant']??0);
+    // A conta inicial da plataforma é o administrador master.
+    // O ID físico desta conta é 1 na instalação existente.
+    $isMaster=(int)$account['id']===1&&$account['tenant']===null&&$role==='admin';
+    $scope=$isMaster?null:(int)($account['tenant']??0);
     if($scope===0)fail('Empresa não configurada',403);
     session_write_close();
 }
@@ -65,7 +68,7 @@ function selectedTenant(){
     return $id;
 }
 if(!$post&&in_array($action,['context','tenant','user','create'],true))fail('Use POST',405);
-$master=!$agent&&$role==='admin'&&$scope===null;
+$master=!$agent&&$isMaster;
 if($action==='tenant'&&!$master)fail('Cadastro de empresas exclusivo do admin master',403);
 if(in_array($action,['user','create'],true)&&$role!=='admin')fail('Acesso restrito',403);
 if($action==='context'){
