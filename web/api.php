@@ -65,15 +65,16 @@ function selectedTenant(){
     return $id;
 }
 if(!$post&&in_array($action,['context','tenant','user','create'],true))fail('Use POST',405);
-if($action==='tenant'&&($role!=='admin'||$scope!==null))fail('Acesso restrito',403);
+$master=!$agent&&$role==='admin'&&$scope===null;
+if($action==='tenant'&&!$master)fail('Cadastro de empresas exclusivo do admin master',403);
 if(in_array($action,['user','create'],true)&&$role!=='admin')fail('Acesso restrito',403);
 if($action==='context'){
     $tenant=selectedTenant();
     $tenants=$scope===null?sql('SELECT id,name FROM tenants ORDER BY name')->fetchAll():sql('SELECT id,name FROM tenants WHERE id=?',$scope)->fetchAll();
     $tanks=sql('SELECT id,name FROM tanks WHERE tenant=? ORDER BY name',$tenant)->fetchAll();
-    out(compact('tenant','tenants','tanks','role')+['platform'=>$scope===null,'login'=>$_SESSION['login']]);
+    out(compact('tenant','tenants','tanks','role')+['platform'=>$master,'login'=>$_SESSION['login']]);
 }
-if($action==='tenant'&&$role==='admin'&&$scope===null){
+if($action==='tenant'&&$master){
     $name=trim($in['name']??'');
     if(!$name||strlen($name)>100||one('SELECT id FROM tenants WHERE name=?',$name))fail('Nome de empresa inválido ou já utilizado');
     $token=bin2hex(random_bytes(32));

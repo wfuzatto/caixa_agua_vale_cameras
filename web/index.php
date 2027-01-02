@@ -4,8 +4,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
-<link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=delete12">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=delete12"></script><script defer src="assets/app.js?v=delete12"></script><script defer src="assets/calibrate.js?v=delete12"></script><script defer src="assets/camera.js?v=delete12"></script><script defer src="assets/geometry.js?v=delete12"></script>
+<link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=master14">
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=master14"></script><script defer src="assets/app.js?v=master14"></script><script defer src="assets/calibrate.js?v=master14"></script><script defer src="assets/camera.js?v=master14"></script><script defer src="assets/geometry.js?v=master14"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>
@@ -21,7 +21,7 @@
 <nav>
 <button data-page="home">Visão geral</button><button data-page="history">Histórico</button>
 <button data-page="photos">Fotos e análise</button><button data-page="alerts">Alertas <b id="count"></b></button>
-<button data-page="settings" class="tech">Calibração</button><button data-page="manage" class="admin">Administração</button><button data-page="camera" class="admin">Câmeras</button>
+<button data-page="settings" class="tech">Calibração</button><button data-page="manage" class="admin">Administração</button><button data-page="camera" class="admin">Câmeras</button><button data-page="master" id="masterNav" hidden>Admin master</button>
 </nav><div class="account"><span id="account"></span><button id="logout">Sair</button></div>
 </aside>
 <main>
@@ -124,8 +124,6 @@
 <p>Salvar cria uma nova versão. O histórico anterior é preservado e a tendência recomeça.</p>
 <button class="btn btn-primary">Salvar calibração</button></form></section>
 <section id="manage" class="split">
-<article id="platformPanel" class="panel" hidden><h5>Empresas da plataforma</h5>
-<label>Empresa em administração<select id="tenant" aria-label="Empresa"></select></label></article>
 <details class="panel"><summary>Cadastrar caixa e câmera</summary><form id="create"><h5>Nova caixa e câmera</h5>
 <p id="createTenant"></p>
 <label>Nome da caixa<input name="name" required maxlength="80"></label>
@@ -144,6 +142,9 @@
 <p>Após cadastrar, teste a conexão em Câmeras para ativar a captura. Calibre a superfície antes de medir.</p>
 <button class="btn btn-primary">Cadastrar caixa e câmera</button></form></details>
 <details class="panel"><summary>Cadastrar usuário</summary><form id="user"><h5>Novo usuário</h5><label>Login<input name="login" required></label><label>Senha<input name="password" type="password" required minlength="12"></label><label>Perfil<select name="role"><option value="operador">Operador</option><option value="tecnico">Técnico</option><option value="admin">Administrador</option></select></label><button class="btn btn-primary">Criar usuário</button></form></details>
+</section>
+<section id="master" class="split" hidden><article id="platformPanel" class="panel" hidden><h5>Empresas da plataforma</h5>
+<label>Empresa em administração<select id="tenant" aria-label="Empresa"></select></label></article>
 <form id="newTenant" class="panel" hidden><h5>Nova empresa</h5><label>Nome da empresa<input name="name" required maxlength="100"></label><button class="btn btn-primary">Cadastrar empresa</button><div id="tenantToken" hidden><p>Token do coletor. Guarde agora em local seguro.</p><input id="tokenValue" readonly><button type="button" id="hideToken" class="link">Ocultar</button></div></form></section>
 <footer>Vale Água · Medições ópticas estimadas <span id="version"></span></footer>
 </main></div>

@@ -8,7 +8,7 @@ const flow=j=>j===null?'Inconclusivo':j?'Jato visível':'Sem jato'
 const inletSummary=v=>['A','B'].map((name,i)=>name+' · '+(v?.regions?.[i]?flow(v.jets?.[i]??null):'Não configurada')).join(' / ')
 const photo=id=>'api.php?action=photo&id='+Number(id)
 const icons=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M3 3v18h18M6 16l5-6 4 3 6-8','M2 6h5l2-3h6l2 3h5v15H2zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0','M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM10 21h4','M3 6h5m4 0h9M3 17h10m4 0h4M8 4h4v4H8zM13 15h4v4h-4z','M4 21v-4a8 6 0 0 1 16 0v4M16 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0']
-icons.push('M2 6h13v12H2zM15 10l7-4v12l-7-4z')
+icons.push('M2 6h13v12H2zM15 10l7-4v12l-7-4z','M3 21h18M5 21V7l7-4 7 4v14M9 10h2m3 0h2M9 14h2m3 0h2')
 document.querySelectorAll('nav button').forEach((b,i)=>{
  b.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="${icons[i]}"/></svg>`)
  b.onclick=()=>go(b.dataset.page)
@@ -27,8 +27,9 @@ async function api(action,data){
  return obj
 }
 function go(next){
+ if(next==='master'&&!context?.platform)return
  page=next;offset=0
- for(const k of ['home','history','photos','alerts','settings','manage','camera','plot'])$(k).hidden=k==='plot'?!['home','history'].includes(next):k!==next
+ for(const k of ['home','history','photos','alerts','settings','manage','camera','master','plot'])$(k).hidden=k==='plot'?!['home','history'].includes(next):k!==next
  for(const b of document.querySelectorAll('nav button')){
   b.classList.toggle('active',b.dataset.page===page)
   if(b.dataset.page===page)$('title').textContent=b.childNodes[1].textContent.trim()
@@ -46,14 +47,15 @@ async function refresh(init=false){
   context=ctx;tenant=Number(ctx.tenant)
   if(!ctx.tanks.some(t=>Number(t.id)===Number(tank)))tank=Number(ctx.tanks[0]?.id||0)
   $('tenant').replaceChildren(...ctx.tenants.map(t=>new Option(t.name,t.id,false,Number(t.id)===tenant)))
+  $('masterNav').hidden=!ctx.platform
   $('platformPanel').hidden=!ctx.platform
   $('newTenant').hidden=!ctx.platform
   $('createTenant').textContent='Empresa · '+ctx.tenants.find(t=>Number(t.id)===tenant)?.name
-  document.querySelectorAll('nav button').forEach(b=>b.disabled=!tank&&b.dataset.page!=='manage')
+  document.querySelectorAll('nav button').forEach(b=>b.disabled=!tank&&!['manage','master'].includes(b.dataset.page))
   if(!tank){
    state={login:ctx.login,role:ctx.role,tanks:[],name:'Sem caixas',empty:true}
    $('signin').hidden=true;$('shell').hidden=false
-   go(ctx.role==='admin'?'manage':'home');return
+   go(ctx.platform?'master':ctx.role==='admin'?'manage':'home');return
   }
  }
  try{data=await api('state')}catch(e){
@@ -286,9 +288,10 @@ $('create').onsubmit=async e=>{
 }
 $('newTenant').onsubmit=async e=>{
  e.preventDefault()
+ if(!context?.platform)return
  const result=await api('tenant',Object.fromEntries(new FormData($('newTenant'))))
  $('newTenant').reset();tenant=Number(result.id);tank=0
- await refresh(true);go('manage')
+ await refresh(true);go('master')
  $('tokenValue').value=result.token;$('tenantToken').hidden=false
 }
 $('hideToken').onclick=()=>{$('tokenValue').value='';$('tenantToken').hidden=true}
