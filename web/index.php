@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Vale Água · Monitoramento</title>
 <link rel="stylesheet" href="assets/bootstrap.min.css"><link rel="stylesheet" href="assets/style.css?v=galeria1">
-<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=preview2"></script><script defer src="assets/app.js?v=preview2"></script><script defer src="assets/calibrate.js?v=preview2"></script><script defer src="assets/camera.js?v=preview2"></script><script defer src="assets/geometry.js?v=preview2"></script>
+<script defer src="assets/chart.umd.js"></script><script defer src="assets/opencv.js"></script><script defer src="assets/vision.js?v=photos3"></script><script defer src="assets/app.js?v=photos3"></script><script defer src="assets/calibrate.js?v=photos3"></script><script defer src="assets/camera.js?v=photos3"></script><script defer src="assets/geometry.js?v=photos3"></script>
 </head>
 <body>
 <div id="toast" hidden role="alert"></div>

@@ -86,7 +86,7 @@ function configuration(){
  geometry=(state.s.geometry||[]).map(g=>g.slice())
  geometryRefs=(state.s.geometryRefs||[]).slice()
  regions=state.s.regions.slice()
- $('pick').replaceChildren(...state.refs.filter(r=>r.vision.size||geometryRefs.includes(Number(r.id))).map(r=>new Option('Foto '+r.id,r.id)))
+ $('pick').replaceChildren(...state.refs.filter(r=>r.photo&&(r.vision.size||geometryRefs.includes(Number(r.id)))).map(r=>new Option('Foto '+r.id,r.id)))
  loadReference()
 }
 function loadReference(){

@@ -300,7 +300,7 @@ if($action==='state'){
     $since=max($until-744*3600,(int)($in['since']??$now-$hours*3600));
     if($since>=$until)fail('Período inválido');
     $history=sql("SELECT $cols FROM readings r WHERE tank=? AND source<>'referencia' AND ts BETWEEN ? AND ? ORDER BY ts DESC,id DESC LIMIT 45000",$id,$since,$until)->fetchAll();
-    $refs=sql("SELECT $cols FROM readings r WHERE tank=? AND source='referencia' ORDER BY id DESC LIMIT 50",$id)->fetchAll();
+    $refs=sql("SELECT $cols FROM readings r WHERE tank=? AND source='referencia' AND EXISTS(SELECT 1 FROM photos f WHERE f.reading_id=r.id) ORDER BY id DESC LIMIT 50",$id)->fetchAll();
     // Exibir os extremos calibrados como prévias, preservando o histórico operacional.
     foreach($refs as &$ref){
         $idx=array_search((int)$ref['id'],array_map('intval',$s['geometryRefs']??[]),true);
